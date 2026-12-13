@@ -1,0 +1,40 @@
+# Python, dependencies and IDEs
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+node_modules/
+build/
+dist/
+.DS_Store
+.idea/
+.vscode/
+.codex/
+.agents/
+
+# Local credentials and environment
+.env
+.env.*
+ark.json
+*.pem
+*.key
+*.pfx
+*apikey*.txt
+*ApiKey*.txt
+secrets.*
+credentials.*
+
+# Local simulation data, reports and recordings
+runs/
+results/
+RoboLabV1/examples/
+RoboLabV1/RoboLab-Replay.html
+*.jsonl
+*.log
+MUJOCO_LOG.TXT
+media/*
+!media/frame.png

@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoboLab — 机械臂仿真工作台</title>
+  
+  
+  
+  <style>
+    :root {
+      --bg-page: #F5F5F7;
+      --bg-panel: #FFFFFF;
+      --bg-subtle: #F2F2F5;
+      --ink-primary: #1D1D1F;
+      --ink-secondary: #6E6E73;
+      --ink-tertiary: #86868B;
+      --accent-blue: #007AFF;
+      --accent-blue-hover: #0066D6;
+      --accent-blue-soft: rgba(0, 122, 255, 0.10);
+      --status-green: #34C759;
+      --status-green-text: #1E8E3E;
+      --status-green-soft: rgba(52, 199, 89, 0.12);
+      --status-orange: #FF9500;
+      --status-orange-text: #C96A00;
+      --status-orange-soft: rgba(255, 149, 0, 0.13);
+      --status-red: #E0342B;
+      --status-red-soft: rgba(224, 52, 43, 0.10);
+      --border-hairline: rgba(29, 29, 31, 0.08);
+      --border-strong: rgba(29, 29, 31, 0.14);
+      --glass-bg: rgba(255, 255, 255, 0.74);
+      --glass-border: rgba(255, 255, 255, 0.65);
+      --glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.08);
+      --radius-lg: 24px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --radius-pill: 999px;
+      --font-sans: "Inter", "PingFang SC", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* Top App Bar */
+    .topbar {
+      height: 56px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(245, 245, 247, 0.82);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border-bottom: 1px solid var(--border-hairline);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--ink-primary);
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: var(--ink-primary);
+      color: #FFFFFF;
+      display: grid;
+      place-items: center;
+    }
+
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .nav-tab:hover {
+      color: var(--ink-primary);
+      background: rgba(29, 29, 31, 0.04);
+    }
+
+    .nav-tab.active {
+      color: var(--ink-primary);
+      background: var(--bg-panel);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .replay-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-panel);
+      border: 1px solid var(--border-hairline);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+
+    .replay-badge svg {
+      color: var(--accent-blue);
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-panel);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .btn-ghost:hover {
+      background: var(--bg-subtle);
+      border-color: var(--border-strong);
+    }
+
+    /* Main Workspace Layout */
+    .workspace {
+      flex: 1;
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 16px 24px 24px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(360px, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .stage-column {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .inspector-column {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Panel Base */
+    .panel {
+      background: var(--bg-panel);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border-hairline);
+      padding: 20px;
+    }
+
+    /* MuJoCo Viewport */
+    .viewport-card {
+      background: var(--bg-panel);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border-hairline);
+      padding: 8px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .viewport-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #E9E9ED;
+    }
+
+    .viewport-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .viewport-card.playing .viewport-img {
+      transform: scale(1.015);
+    }
+
+    /* Restrained Liquid Glass HUD */
+    .glass-pill {
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+    }
+
+    .viewport-hud-top {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .scene-tag {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .scene-tag .divider {
+      width: 1px;
+      height: 12px;
+      background: rgba(29, 29, 31, 0.16);
+    }
+
+    .scene-tag .muted {
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+
+    .block-legend {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 6px;
+      border-radius: var(--radius-pill);
+    }
+
+    .legend-item.excluded {
+      color: var(--status-red);
+      background: var(--status-red-soft);
+      text-decoration: line-through;
+    }
+
+    .swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .swatch.blue { background: #007AFF; }
+    .swatch.green { background: #34C759; }
+    .swatch.red { background: #E0342B; }
+    .swatch.yellow { background: #FFCC00; }
+
+    /* Bottom Playback Bar */
+    .viewport-hud-bottom {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 16px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .play-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: var(--accent-blue);
+      color: #FFFFFF;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 150ms ease, transform 120ms ease;
+    }
+
+    .play-btn:hover {
+      background: var(--accent-blue-hover);
+    }
+
+    .play-btn:active {
+      transform: scale(0.95);
+    }
+
+    .step-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: none;
+      background: rgba(29, 29, 31, 0.06);
+      color: var(--ink-primary);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 150ms ease;
+    }
+
+    .step-btn:hover {
+      background: rgba(29, 29, 31, 0.12);
+    }
+
+    .scrubber-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .scrubber-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+
+    .scrubber-caption {
+      font-weight: 600;
+      color: var(--ink-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .scrubber-time {
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      flex-shrink: 0;
+      margin-left: 12px;
+    }
+
+    .scrubber-track {
+      position: relative;
+      height: 6px;
+      border-radius: var(--radius-pill);
+      background: rgba(29, 29, 31, 0.12);
+      cursor: pointer;
+    }
+
+    .scrubber-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 100%;
+      border-radius: var(--radius-pill);
+      background: var(--accent-blue);
+      transition: width 220ms ease;
+    }
+
+    .scrubber-marker {
+      position: absolute;
+      top: 50%;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      border: 1.5px solid #FFFFFF;
+      background: var(--ink-primary);
+      pointer-events: none;
+    }
+
+    .scrubber-marker.warn {
+      background: var(--status-orange);
+      width: 10px;
+      height: 10px;
+    }
+
+    .scrubber-marker.ok {
+      background: var(--status-green);
+    }
+
+    /* 4-Stage Pipeline Card */
+    .pipeline-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .panel-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .pipeline-rule {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .stage-item {
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-page);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      text-align: left;
+      cursor: pointer;
+      font-family: var(--font-sans);
+      transition: border-color 150ms ease, background-color 150ms ease;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .stage-item:hover {
+      border-color: var(--border-strong);
+    }
+
+    .stage-item.done {
+      background: var(--bg-panel);
+      border-color: rgba(52, 199, 89, 0.35);
+    }
+
+    .stage-item.active {
+      background: var(--accent-blue-soft);
+      border-color: var(--accent-blue);
+    }
+
+    .stage-item.warn {
+      background: var(--status-orange-soft);
+      border-color: var(--status-orange);
+    }
+
+    .stage-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .stage-num {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-tertiary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stage-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(29, 29, 31, 0.16);
+    }
+
+    .stage-item.done .stage-dot { background: var(--status-green); }
+    .stage-item.active .stage-dot { background: var(--accent-blue); }
+    .stage-item.warn .stage-dot { background: var(--status-orange); }
+
+    .stage-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .stage-desc {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      line-height: 1.4;
+    }
+
+    /* Task Input Card */
+    .task-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .chip-subtle {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      background: var(--bg-page);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    .task-textarea {
+      width: 100%;
+      min-height: 76px;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      resize: none;
+      outline: none;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .task-textarea:focus {
+      background: var(--bg-panel);
+      border-color: var(--accent-blue);
+    }
+
+    .task-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .btn-primary {
+      flex: 1;
+      height: 40px;
+      border: none;
+      border-radius: var(--radius-md);
+      background: var(--accent-blue);
+      color: #FFFFFF;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background-color 150ms ease, transform 120ms ease;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-blue-hover);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    .btn-secondary {
+      height: 40px;
+      padding: 0 14px;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 150ms ease;
+    }
+
+    .btn-secondary:hover {
+      background: #EAEAEE;
+    }
+
+    /* Event & Recovery Log */
+    .log-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .filter-pills {
+      display: inline-flex;
+      background: var(--bg-page);
+      padding: 2px;
+      border-radius: 8px;
+      gap: 2px;
+    }
+
+    .filter-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .filter-btn.active {
+      background: var(--bg-panel);
+      color: var(--ink-primary);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
+    .event-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .event-row {
+      width: 100%;
+      text-align: left;
+      font-family: var(--font-sans);
+      background: var(--bg-page);
+      border: 1px solid transparent;
+      border-radius: var(--radius-md);
+      padding: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .event-row:hover {
+      border-color: var(--border-strong);
+    }
+
+    .event-row.active {
+      background: var(--bg-panel);
+      border-color: var(--accent-blue);
+      box-shadow: 0 2px 10px rgba(0, 122, 255, 0.08);
+    }
+
+    .event-row.is-recovery {
+      background: var(--status-orange-soft);
+      border-color: rgba(255, 149, 0, 0.28);
+    }
+
+    .event-row.is-recovery.active {
+      border-color: var(--status-orange);
+    }
+
+    .event-row.hidden {
+      display: none;
+    }
+
+    .event-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-top: 5px;
+      flex-shrink: 0;
+    }
+
+    .event-dot.green { background: var(--status-green); }
+    .event-dot.blue { background: var(--accent-blue); }
+    .event-dot.orange { background: var(--status-orange); }
+
+    .event-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .event-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+
+    .event-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .event-time {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-tertiary);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .event-detail {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      line-height: 1.45;
+    }
+
+    .event-tag {
+      display: inline-block;
+      margin-top: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .event-tag.orange {
+      color: var(--status-orange-text);
+      background: rgba(255, 149, 0, 0.16);
+    }
+
+    .event-tag.green {
+      color: var(--status-green-text);
+      background: var(--status-green-soft);
+    }
+
+    @media (max-width: 1080px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .pipeline-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+  
+    .viewport-img[hidden]{display:none}
+    .viewport-hud-bottom button[hidden]{display:none}
+    .agent-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+    .agent-options select,#credentials input{font:inherit;font-size:14px;color:inherit;padding:10px;background:var(--bg-page);border:1px solid var(--border-hairline);border-radius:12px}
+    #credentials input{width:100%;margin:6px 0 14px}
+    .agent-note,dialog p{font-size:13px;color:var(--ink-secondary);line-height:1.6;margin:8px 0;overflow-wrap:anywhere}
+    dialog::backdrop{background:rgba(0,0,0,.22)}
+    .event-list{max-height:390px;overflow:auto}
+    .event-row{flex-shrink:0}
+    dialog{margin:auto;border:0;border-radius:24px;width:min(460px,95vw);padding:22px}
+    dialog::backdrop{background:#0003;backdrop-filter:blur(6px)}
+    dialog button{margin:6px 0}
+    #notice{font-size:13px;color:#ad4600;line-height:1.6}
+    button:disabled{opacity:.55;cursor:default}
+    .scrubber-wrap,.stage-column,.scrubber-caption,aside{min-width:0}
+    .scrubber-time,.nav-tab{white-space:nowrap}
+    @media(max-width:800px){
+      .topbar,.topbar-left{height:auto;flex-wrap:wrap;padding:8px;gap:8px}
+      .topbar{position:static}
+      .workspace{padding:10px;grid-template-columns:minmax(0,1fr)}
+      .scene-tag{display:none}
+      .block-legend{flex-wrap:wrap;gap:6px}
+      .viewport-hud-top{left:6px;top:6px;right:6px}
+      .viewport-hud-bottom{left:6px;right:6px;bottom:6px;padding:6px;gap:4px}
+      .scrubber-time{display:none}
+      .pipeline-header,.task-header,.topbar-right,.task-actions{flex-wrap:wrap}
+      .panel{min-width:0;padding:12px}
+    }
+    [hidden]{display:none!important}
+    .replay-badge svg{display:none}
+    .replay-badge:before,#simState:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#9299a5;margin-right:5px}
+    body.running #simState:before,body.running .replay-badge:before{background:#16ac68;box-shadow:0 0 0 3px #16ac6820}
+    body.paused #simState:before{background:#ec9714}
+    #simInfo{position:absolute;bottom:12px;left:12px;display:flex;align-items:center;gap:14px;padding:7px 12px;background:#151d2cdb;color:white;border-radius:9px;font:12px/1.45 var(--font-sans);font-variant-numeric:tabular-nums}
+    #simTools{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:10px 4px 3px}
+    #simTools button,#simTools select,#exitHistory{font:500 13px var(--font-sans);color:#283446;background:#f1f3f7;border:1px solid transparent;border-radius:9px;padding:0 10px;height:34px;cursor:pointer}
+    #simTools :enabled:hover{border-color:#93bff6}
+    #simTools button[aria-pressed=true]{background:#e2efff;color:#005dca}
+    #simTools #debugScene,#simTools #pauseSim,#exitHistory{color:white;background:#0674e7}
+    #simTools #stopSim{color:#bd3935;background:#fff0ef}
+    #simTools :disabled{opacity:.5;cursor:default}
+    #simTools #nativeViewer{margin-left:auto}
+    #simHint{font:12px/1.5 var(--font-sans);color:#606b7b;margin:5px 6px 1px}
+    #exitHistory{position:absolute;top:54px;left:14px}
+    @media(max-width:620px){#simInfo{font-size:11px;gap:9px;bottom:6px;left:6px}#simTools #nativeViewer{margin-left:0}}
+    #conversation{border:1px solid var(--border-hairline);border-radius:14px;padding:10px 12px;margin:10px 0;background:var(--bg-page);font-size:13px}
+    #conversation header{display:flex;align-items:center;justify-content:space-between;gap:6px}
+    #turns{max-height:152px;overflow:auto;line-height:1.55;overflow-wrap:anywhere}
+    #turns article{padding:7px 0;border-top:1px solid var(--border-hairline)}
+    #turns strong{display:block;color:var(--accent-blue);font-weight:500}
+    #conversation footer{display:flex;gap:6px;flex-wrap:wrap}
+    #conversation button{font:inherit;background:transparent;color:var(--accent-blue);padding:5px 0;cursor:pointer}
+    #conversation footer button{border-radius:8px;padding:5px 9px;background:var(--bg-panel)}
+    #conversation button:disabled{opacity:.5;cursor:default}
+    #scene3d{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+    #scene3d:active{cursor:grabbing}
+    #simInfo,.viewport-hud-top,#selection{pointer-events:none}
+    #selection{position:absolute;top:62px;left:14px;border-radius:9px;background:#132239dc;color:white;padding:7px 10px;font:12px var(--font-sans);font-variant-numeric:tabular-nums}
+    #jointValues{display:flex;flex-wrap:wrap;align-items:center;gap:7px 12px;padding:9px 6px;color:#64748b;font:12px var(--font-sans);font-variant-numeric:tabular-nums;border-bottom:1px solid var(--border-hairline)}
+    #jointValues b{color:#223550;font-weight:550}
+    #viewHelp{margin-left:auto;color:#657286}
+    </style>
+    <script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
+</head>
+<body>
+  <!-- Top App Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <a href="#" class="brand" aria-label="RoboLab 首页">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="4" width="16" height="16" rx="4" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </span>
+        <span>RoboLab</span>
+      </a>
+      <nav class="nav-tabs" aria-label="主导航">
+        <button class="nav-tab active" type="button">仿真工作台</button>
+        <button class="nav-tab" type="button">任务历史</button>
+        <button class="nav-tab" type="button">场景库</button>
+      </nav>
+    </div>
+
+    <div class="topbar-right">
+      <div class="replay-badge" title="本地物理仿真，不连接硬件">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9" />
+          <polygon points="10 8 16 12 10 16 10 8" />
+        </svg>
+        <span>MuJoCo · 初始化中</span>
+      </div>
+      <button class="btn-ghost" type="button" id="exportBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+        <span>导出记录</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <!-- Left Primary Column: MuJoCo Viewport + 4-Stage Pipeline -->
+    <section class="stage-column" aria-label="机械臂仿真视图与任务流程">
+      <div class="viewport-card" id="viewportCard">
+        <div class="viewport-frame">
+          <canvas id="scene3d" hidden aria-label="MuJoCo 三维场景，拖动旋转，滚轮缩放，点击选中物体"></canvas>
+          <output id="selection" hidden></output>
+          <img class="viewport-img" alt="Franka Panda 仿真视图" hidden />
+
+          <!-- Top HUD -->
+          <div class="viewport-hud-top">
+            <div class="scene-tag glass-pill">
+              <span>Franka Panda</span>
+              <span class="divider"></span>
+              <span class="muted">初始场景</span>
+            </div>
+
+            <div class="block-legend glass-pill" aria-label="目标方块状态">
+              <span class="legend-item"><span class="swatch blue"></span>蓝 · 先取</span>
+              <span class="legend-item"><span class="swatch green"></span>绿 · 后叠</span>
+              <span class="legend-item excluded"><span class="swatch red"></span>红 · 排除</span>
+              <span class="legend-item"><span class="swatch yellow"></span>黄</span>
+            </div>
+          </div>
+
+          <div id="simInfo"><span id="simState">加载场景</span><span id="clock">t = —</span><span id="ncon">接触点 —</span></div>
+          <button id="exitHistory" hidden>返回仿真</button>
+          <div class="viewport-hud-bottom glass-pill" hidden role="region" aria-label="事件回放控制">
+            <button class="play-btn" id="playBtn" type="button" aria-label="播放或暂停回放">
+              <svg id="playIcon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+                <polygon points="6 4 20 12 6 20 6 4" />
+              </svg>
+            </button>
+            <button class="step-btn" id="prevBtn" type="button" aria-label="上一步">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
+            <button class="step-btn" id="nextBtn" type="button" aria-label="下一步">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </button>
+
+            <div class="scrubber-wrap">
+              <div class="scrubber-meta">
+                <span class="scrubber-caption" id="scrubberCaption">验证完成：蓝下绿上堆叠稳定，红色已排除</span>
+                <span class="scrubber-time" id="scrubberTime">00:18 / 00:18</span>
+              </div>
+              <div class="scrubber-track" id="scrubberTrack" role="slider" aria-label="回放进度" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5" tabindex="0">
+                <div class="scrubber-fill" id="scrubberFill" style="width: 100%;"></div>
+                
+                
+                
+                
+                
+                
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="jointValues" hidden></div>
+        <div id="simTools" aria-label="MuJoCo 调试工具">
+          <button id="debugScene">调试场景</button>
+          <button id="pauseSim" hidden>暂停</button>
+          <button id="stepSim" disabled>单步</button>
+          <button id="stopSim" hidden>停止</button>
+          <select id="camera" aria-label="相机视角" disabled><option value="showcase">透视视角</option><option value="overhead">俯视相机</option></select>
+          <button id="contacts" aria-pressed="false" disabled>接触点</button>
+          <button id="axes" aria-pressed="false" disabled>坐标轴</button>
+          <button id="homeView" hidden>复位视角</button>
+          <button id="nativeViewer" disabled title="打开同一仿真进程的 MuJoCo Viewer，可拖动旋转、缩放">原生窗口 ↗</button>
+        </div>
+        <p id="simHint" role="status">正在初始化 MuJoCo…</p>
+      </div>
+
+      <!-- 4-Stage Pipeline -->
+      <div class="panel">
+        <div class="pipeline-header">
+          <h2 class="panel-title">任务流程</h2>
+          <span class="pipeline-rule">策略：先蓝后绿 · 红色排除</span>
+        </div>
+        <div class="pipeline-grid" id="pipelineGrid">
+          <button class="stage-item done" type="button" data-stage="0">
+            <div class="stage-top">
+              <span class="stage-num">01</span>
+              <span class="stage-dot"></span>
+            </div>
+            <div class="stage-name">观察</div>
+            <div class="stage-desc">识别四色方块，排除红色</div>
+          </button>
+
+          <button class="stage-item done" type="button" data-stage="1">
+            <div class="stage-top">
+              <span class="stage-num">02</span>
+              <span class="stage-dot"></span>
+            </div>
+            <div class="stage-name">规划</div>
+            <div class="stage-desc">由近及远：先蓝后绿</div>
+          </button>
+
+          <button class="stage-item done" type="button" data-stage="2">
+            <div class="stage-top">
+              <span class="stage-num">03</span>
+              <span class="stage-dot"></span>
+            </div>
+            <div class="stage-name">抓取</div>
+            <div class="stage-desc">蓝块落位，绿块纠偏重抓</div>
+          </button>
+
+          <button class="stage-item active" type="button" data-stage="3">
+            <div class="stage-top">
+              <span class="stage-num">04</span>
+              <span class="stage-dot"></span>
+            </div>
+            <div class="stage-name">验证</div>
+            <div class="stage-desc">双块堆叠稳定，任务完成</div>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Inspector Column: Task Input + Event & Recovery Log -->
+    <aside class="inspector-column" aria-label="任务输入与事件记录">
+      <!-- Task Input -->
+      <div class="panel">
+        <div class="task-header">
+          <h2 class="panel-title">任务指令</h2>
+          <label class="chip-subtle"><input id="inject" type="checkbox"> 模拟超时恢复</label>
+        </div>
+        <div class="agent-options">
+          <select id="planner" aria-label="规划模式">
+            <option value="rules">本地规则</option>
+            <option value="ark">AI Agent · 方舟</option>
+          </select>
+          <button id="configure" type="button" class="filter-btn">方舟设置</button>
+        </div>
+          <p class="agent-note" id="agentNote" hidden>每轮重置场景。当前指令、观测数据和最近 4 次成功任务的顺序与筛选条件会发给方舟，按量计费。确认后执行单塔堆叠。</p>
+          <section id="conversation" hidden aria-label="本轮对话">
+            <header><strong id="memoryTitle">当前对话</strong><button id="newChat" type="button">新对话</button></header>
+            <div id="turns" aria-live="polite"></div>
+            <footer id="followups" hidden>
+              <button type="button" data-text="按刚才的顺序再来一次">再来一次</button>
+              <button type="button" data-text="把上次的顺序倒过来">倒序抓取</button>
+              <button type="button" data-text="按刚才的顺序，但去掉">去掉颜色…</button>
+            </footer>
+          </section>
+        <textarea
+          class="task-textarea"
+          id="taskInput"
+          aria-label="输入机械臂任务指令"
+        >避开红色，从近到远取两个方块堆叠</textarea>
+        <div id="notice" role="status"></div><div class="task-actions">
+          <button class="btn-primary" id="runBtn" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+              <polygon points="6 4 20 12 6 20 6 4" />
+            </svg>
+            <span>运行仿真</span>
+          </button>
+          <button class="btn-secondary" id="resetBtn" type="button">重置</button>
+        </div>
+      </div>
+
+      <!-- Event & Recovery Log -->
+      <div class="panel">
+        <div class="log-header">
+          <h2 class="panel-title">事件与异常恢复</h2>
+          <div class="filter-pills" role="tablist" aria-label="筛选记录">
+            <button class="filter-btn active" type="button" data-filter="all">全部 (6)</button>
+            <button class="filter-btn" type="button" data-filter="recovery">异常恢复 (2)</button>
+          </div>
+        </div>
+
+        <div class="event-list" id="eventList">
+          </div></div></aside>
+  </main>
+
+  <dialog><h2 class="panel-title"></h2><div id="choices"></div><form method="dialog"><button class="btn-secondary">关闭</button></form></dialog>
+<dialog id="credentials">
+  <h2 class="panel-title">方舟设置</h2>
+  <p>请选择支持工具调用的模型。API Key 由 Windows 加密保存在本机，下次启动自动读取。保存时不调用模型。</p>
+  <label>模型 ID 或接入点 ID<input id="modelID" autocomplete="off" placeholder="ep-…"></label>
+  <label>API Key<input type="password" id="arkKey" autocomplete="off"></label>
+  <p id="configError" role="alert"></p>
+  <div class="task-actions"><button id="saveArk" class="btn-primary">保存配置</button><button class="btn-secondary" id="closeArk">取消</button></div>
+</dialog>
+<dialog id="approval">
+  <h2 class="panel-title">确认抓取计划</h2>
+  <p id="goal"></p><p id="previousOrder" hidden></p><strong id="order"></strong><p id="distances"></p>
+  <p>请核对颜色、数量和顺序。60 秒内未确认将取消本次仿真。</p>
+  <div class="task-actions"><button class="btn-primary" id="approve">确认并执行</button><button class="btn-secondary" autofocus id="decline">取消</button></div>
+</dialog>
+<script src="/app.js"></script></body></html>
