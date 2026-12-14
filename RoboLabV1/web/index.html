@@ -836,15 +836,45 @@
     #simHint{font:12px/1.5 var(--font-sans);color:#606b7b;margin:5px 6px 1px}
     #exitHistory{position:absolute;top:54px;left:14px}
     @media(max-width:620px){#simInfo{font-size:11px;gap:9px;bottom:6px;left:6px}#simTools #nativeViewer{margin-left:0}}
-    #conversation{border:1px solid var(--border-hairline);border-radius:14px;padding:10px 12px;margin:10px 0;background:var(--bg-page);font-size:13px}
-    #conversation header{display:flex;align-items:center;justify-content:space-between;gap:6px}
-    #turns{max-height:152px;overflow:auto;line-height:1.55;overflow-wrap:anywhere}
-    #turns article{padding:7px 0;border-top:1px solid var(--border-hairline)}
-    #turns strong{display:block;color:var(--accent-blue);font-weight:500}
-    #conversation footer{display:flex;gap:6px;flex-wrap:wrap}
-    #conversation button{font:inherit;background:transparent;color:var(--accent-blue);padding:5px 0;cursor:pointer}
-    #conversation footer button{border-radius:8px;padding:5px 9px;background:var(--bg-panel)}
-    #conversation button:disabled{opacity:.5;cursor:default}
+    .inspector-column.panel{padding:14px;gap:12px;min-width:0;height:clamp(650px,calc(100vh - 118px),930px)}
+    .side-tabs{display:flex;background:var(--bg-page);border-radius:12px;padding:4px;gap:4px}
+    .side-tabs button,.quiet,.suggestions button{background:none;color:var(--ink-secondary);border:0;cursor:pointer;font:500 13px var(--font-sans);padding:8px;border-radius:9px}
+    .side-tabs button{flex:1}
+    .side-tabs [aria-pressed=true]{background:white;color:var(--ink-primary);box-shadow:0 1px 5px #15294818}
+    .side-pane{display:flex;flex-direction:column;min-height:0;flex:1;overflow:auto}
+    .session-head,.composer-head,.suggestions{display:flex;align-items:center;gap:5px}
+    .session-head select,.composer-head select{min-width:0;flex:1;background:transparent;font:600 14px var(--font-sans);color:inherit;padding:8px 3px;border:0}
+    .quiet:hover,.suggestions button:hover{background:#e8f2ff;color:var(--accent-blue)}
+    .quiet{white-space:nowrap;padding:6px;color:var(--accent-blue)}
+    #turns{flex:1;min-height:126px;overflow:auto;overflow-wrap:anywhere;padding:10px 4px 4px;scrollbar-width:thin;font:14px/1.6 var(--font-sans)}
+    .bubble{margin:6px 0 12px auto;width:fit-content;max-width:90%;padding:9px 14px;background:#e5f1ff;color:#153d68;border-radius:16px 16px 4px 16px;white-space:pre-wrap}
+    .answer{margin:0 0 20px}
+    .bot{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:#425875;margin-bottom:6px}
+    .bot:before{content:"";width:10px;height:10px;border-radius:4px;background:linear-gradient(140deg,#67c8ff,#0766e7)}
+    .trace{font-size:12px;color:var(--ink-secondary);margin:6px 0}
+    .trace summary{cursor:pointer}
+    .trace div{padding:3px 8px;border-left:2px solid #cedff3}
+    .plan-order{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin:7px 0}
+    .plan-order span{display:inline-flex;align-items:center;gap:5px}
+    #approval{padding:12px;background:#f5f9ff;border:1px solid #c7dfff;border-radius:16px;margin:4px 0 12px;font-size:13px}
+    #approval p{margin:4px 0;color:var(--ink-secondary);line-height:1.5}
+    #approval .task-actions{gap:5px}
+    #approval .btn-secondary{padding:0 9px}
+    .composer{border-top:1px solid var(--border-hairline);padding-top:6px}
+    .composer .task-textarea{min-height:64px;max-height:125px;display:block}
+    .composer .task-actions{margin-top:8px}
+    .composer .chip-subtle{margin-right:auto;white-space:nowrap}
+    .composer .btn-primary{flex:none;padding:0 14px}
+    .suggestions{flex-wrap:wrap;margin:4px 0 8px}
+    .suggestions button{border:1px solid #dbe6f3;padding:5px 9px;color:#2861a2;font-size:12px}
+    #inspectorPane h3{font-size:14px;margin:14px 0 5px}
+    .readout{font:13px/1.6 var(--font-sans);font-variant-numeric:tabular-nums;color:#40536d}
+    .readout div{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #edf0f4}
+    #logsPane .event-list{max-height:none;flex:1}
+    #logsPane .event-row:disabled{opacity:1;cursor:default}
+    #notice:empty{display:none}
+    @media(max-width:1080px){.inspector-column.panel{height:720px}}
+    @media(max-width:500px){.composer .task-actions{flex-wrap:wrap}.session-head{gap:0}.quiet{font-size:12px}}
     #scene3d{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
     #scene3d:active{cursor:grabbing}
     #simInfo,.viewport-hud-top,#selection{pointer-events:none}
@@ -852,9 +882,41 @@
     #jointValues{display:flex;flex-wrap:wrap;align-items:center;gap:7px 12px;padding:9px 6px;color:#64748b;font:12px var(--font-sans);font-variant-numeric:tabular-nums;border-bottom:1px solid var(--border-hairline)}
     #jointValues b{color:#223550;font-weight:550}
     #viewHelp{margin-left:auto;color:#657286}
-    </style>
+    #assetList details{border-top:1px solid var(--border-hairline);padding:15px 0;overflow-wrap:anywhere}
+#assetList summary{font-weight:600;cursor:pointer}
+#assetList .review{color:#945000}
+#assetList .fail{color:#b22828}
+#assetList table{width:100%;border-collapse:collapse;text-align:left;font-size:13px;min-width:780px}
+#assetList td,#assetList th{padding:10px 8px;border-bottom:1px solid #eee}
+#assetList th{background:#f5f5f7}
+#assetList .scroll{overflow:auto}
+#assetSearch{border:1px solid #ddd;padding:10px;border-radius:10px;max-width:100%}
+#assetsPanel .sheethead{flex-wrap:wrap}
+</style>
     <script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
-</head>
+<style>
+.topbar{flex-shrink:0}
+.tabpage{width:100%;max-width:1440px;margin:0 auto;padding:24px;min-width:0;font:14px/1.55 var(--font-sans)}
+.tabpage h1{font-size:24px;letter-spacing:-.5px}.tabpage h2{font-size:16px;font-weight:600}
+.pagehead,.sheethead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.subtle,#sceneNote{color:#606b7b;font-size:13px}
+.sheet,.sceneCard,#labExp .split>section{background:white;border-radius:20px;border:1px solid var(--border-hairline);padding:20px;min-width:0}
+#historySearch{border:1px solid #dce1e9;border-radius:12px;background:white;font:inherit;padding:10px 14px;width:min(370px,100%)}
+.historyGrid{display:grid;grid-template-columns:minmax(310px,2fr) minmax(0,3fr);gap:16px;align-items:start}
+#historyList{max-height:calc(100vh - 245px);overflow:auto}
+.recordBtn,.sceneCard{display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.recordBtn{padding:14px;background:transparent;border:none;border-radius:12px}
+.recordBtn:hover,.sceneCard:hover{background:#f8faff}.recordBtn[aria-pressed=true]{background:#e7f2ff;color:#075cb0}
+#historyView{overflow-wrap:anywhere}#historyView img{width:100%;max-height:45vh;object-fit:contain;background:#edf1f6;border-radius:14px;display:block;margin:14px 0}
+#historyView input{width:100%;margin:12px 0;accent-color:#007aff}
+#historyView button{margin-top:14px}
+.sceneGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;margin:12px 0 26px}
+.sceneCard strong{font-size:16px}.sceneCard .subtle{flex:1}.sceneCard span:last-child{color:#0674e7;font-weight:500;margin-top:10px}
+.sceneCard:hover{border-color:#9ecaff}
+.nav-tab:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+@media(max-width:920px){.topbar{height:auto;flex-wrap:wrap;padding:10px 14px;gap:8px}.topbar-left{flex-wrap:wrap;max-width:100%;min-width:0}.nav-tabs{max-width:100%;overflow-x:auto}.nav-tab{padding:7px 9px}.tabpage{padding:14px}.historyGrid{grid-template-columns:1fr}#historyList{max-height:32vh}}
+@media(max-width:520px){.topbar-left{padding:0;width:100%}.nav-tabs{width:100%;order:2}.nav-tab{flex:1;padding:7px 5px;font-size:12px}.sheet,#labExp .split>section{padding:14px}}
+</style></head>
 <body>
   <!-- Top App Bar -->
   <header class="topbar">
@@ -868,10 +930,12 @@
         </span>
         <span>RoboLab</span>
       </a>
-      <nav class="nav-tabs" aria-label="主导航">
-        <button class="nav-tab active" type="button">仿真工作台</button>
-        <button class="nav-tab" type="button">任务历史</button>
-        <button class="nav-tab" type="button">场景库</button>
+      <nav class="nav-tabs" role="tablist" aria-label="主导航">
+        <button class="nav-tab active" role="tab" type="button" id="workbenchTab" aria-selected="true" tabindex="0" aria-controls="workbench">仿真工作台</button>
+        <button class="nav-tab" role="tab" type="button" id="historyTab" aria-selected="false" tabindex="-1" aria-controls="history">任务历史</button>
+        <button class="nav-tab" role="tab" type="button" id="scenesTab" aria-selected="false" tabindex="-1" aria-controls="scenes">场景库</button>
+        <button class="nav-tab" role="tab" type="button" id="experimentEntry" aria-selected="false" tabindex="-1" aria-controls="labExp">实验中心</button>
+        <button class="nav-tab" role="tab" type="button" id="assetsTab" aria-selected="false" tabindex="-1" aria-controls="assetsPanel">物理资产</button>
       </nav>
     </div>
 
@@ -895,7 +959,7 @@
   </header>
 
   <!-- Main Workspace -->
-  <main class="workspace">
+  <main id="workbench" class="workspace" role="tabpanel" aria-labelledby="workbenchTab">
     <!-- Left Primary Column: MuJoCo Viewport + 4-Stage Pipeline -->
     <section class="stage-column" aria-label="机械臂仿真视图与任务流程">
       <div class="viewport-card" id="viewportCard">
@@ -1017,49 +1081,52 @@
       </div>
     </section>
 
-    <!-- Right Inspector Column: Task Input + Event & Recovery Log -->
-    <aside class="inspector-column" aria-label="任务输入与事件记录">
-      <!-- Task Input -->
-      <div class="panel">
-        <div class="task-header">
-          <h2 class="panel-title">任务指令</h2>
-          <label class="chip-subtle"><input id="inject" type="checkbox"> 模拟超时恢复</label>
+    <aside class="inspector-column panel" aria-label="任务与调试">
+      <nav class="side-tabs" aria-label="工作台面板">
+        <button data-pane="agentPane" aria-pressed="true">Agent</button>
+        <button data-pane="inspectorPane" aria-pressed="false">Inspector</button>
+        <button data-pane="logsPane" aria-pressed="false">Logs</button>
+      </nav>
+      <section id="agentPane" class="side-pane">
+        <div class="session-head">
+          <select id="sessions" aria-label="历史对话"></select>
+          <button class="quiet" id="newChat">＋ 新对话</button>
+          <button class="quiet" id="renameChat">改名</button>
+          <button class="quiet" id="deleteChat">删除</button>
         </div>
-        <div class="agent-options">
-          <select id="planner" aria-label="规划模式">
-            <option value="rules">本地规则</option>
-            <option value="ark">AI Agent · 方舟</option>
-          </select>
-          <button id="configure" type="button" class="filter-btn">方舟设置</button>
+        <div id="turns" role="log" aria-label="对话历史"></div>
+        <section id="approval" hidden aria-live="polite">
+          <strong>确认抓取计划</strong>
+          <p id="previousOrder" hidden></p>
+          <div id="order" class="plan-order"></div><p id="distances"></p>
+          <p id="countdown"></p>
+          <div class="task-actions"><button class="btn-primary" id="approve">确认执行</button><button class="btn-secondary" id="revise">修改计划</button><button class="quiet" id="decline">取消</button></div>
+        </section>
+        <div class="composer">
+          <div class="composer-head">
+            <select id="planner" aria-label="规划模式"><option value="rules">本地规则</option><option value="ark">AI Agent · 方舟</option></select>
+            <button id="configure" class="quiet">方舟设置</button>
+          </div>
+          <p class="agent-note" id="agentNote" hidden>明确顺序可本地执行。自由指令及近期对话、观测和验收摘要会发送给方舟，按量计费，需确认计划。</p>
+        <div id="queueOptions" hidden style="font-size:13px;margin:6px 0">
+          <label><input type="checkbox" id="autoRun"> 自动执行明确顺序（仅仿真）</label>
+          <div id="batchProgress" hidden role="status" style="max-height:118px;overflow:auto;padding:8px;background:#eff6ff;color:#244777;border-radius:10px;margin-top:6px;line-height:1.6"></div>
         </div>
-          <p class="agent-note" id="agentNote" hidden>每轮重置场景。当前指令、观测数据和最近 4 次成功任务的顺序与筛选条件会发给方舟，按量计费。确认后执行单塔堆叠。</p>
-          <section id="conversation" hidden aria-label="本轮对话">
-            <header><strong id="memoryTitle">当前对话</strong><button id="newChat" type="button">新对话</button></header>
-            <div id="turns" aria-live="polite"></div>
-            <footer id="followups" hidden>
-              <button type="button" data-text="按刚才的顺序再来一次">再来一次</button>
-              <button type="button" data-text="把上次的顺序倒过来">倒序抓取</button>
-              <button type="button" data-text="按刚才的顺序，但去掉">去掉颜色…</button>
-            </footer>
-          </section>
-        <textarea
-          class="task-textarea"
-          id="taskInput"
-          aria-label="输入机械臂任务指令"
-        >避开红色，从近到远取两个方块堆叠</textarea>
-        <div id="notice" role="status"></div><div class="task-actions">
-          <button class="btn-primary" id="runBtn" type="button">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none">
-              <polygon points="6 4 20 12 6 20 6 4" />
-            </svg>
-            <span>运行仿真</span>
-          </button>
-          <button class="btn-secondary" id="resetBtn" type="button">重置</button>
+          <div id="followups" class="suggestions"></div>
+          <textarea class="task-textarea" id="taskInput" aria-label="输入机械臂任务指令" rows="2" maxlength="450" placeholder="输入任务，Enter 发送，Shift + Enter 换行"></textarea>
+          <div class="task-actions">
+            <label class="chip-subtle"><input id="inject" type="checkbox"> 模拟超时</label>
+            <button class="quiet" id="resetBtn">重置场景</button>
+            <button class="btn-primary" id="runBtn"><span>运行仿真</span></button>
+          </div>
         </div>
-      </div>
-
-      <!-- Event & Recovery Log -->
-      <div class="panel">
+      </section>
+      <section id="inspectorPane" class="side-pane" hidden>
+        <h3>仿真状态</h3><div class="readout" id="physicsData"></div>
+        <h3>方块坐标 · XYZ / mm</h3><div class="readout" id="cubeData"></div>
+        <h3>实测关节角</h3><div class="readout" id="jointData"></div>
+      </section>
+      <section class="side-pane" id="logsPane" hidden>
         <div class="log-header">
           <h2 class="panel-title">事件与异常恢复</h2>
           <div class="filter-pills" role="tablist" aria-label="筛选记录">
@@ -1069,10 +1136,35 @@
         </div>
 
         <div class="event-list" id="eventList">
-          </div></div></aside>
+          </div></section><div id="notice" role="status"></div></aside>
   </main>
 
-  <dialog><h2 class="panel-title"></h2><div id="choices"></div><form method="dialog"><button class="btn-secondary">关闭</button></form></dialog>
+  <section class="tabpage" id="history" role="tabpanel" aria-labelledby="historyTab" hidden>
+    <div class="pagehead"><h1>任务历史</h1><input type="search" id="historySearch" aria-label="搜索历史任务" placeholder="搜索指令、状态或任务编号"></div>
+    <div class="historyGrid">
+      <section class="sheet"><div class="sheethead"><h2 id="historyCount">正在读取</h2><button class="quiet" id="refreshHistory">刷新</button></div><div id="historyList"></div></section>
+      <section class="sheet" id="historyView"><h2>任务预览</h2><p class="subtle">选择左侧记录，查看仿真快照和验收结果。</p></section>
+    </div>
+  </section>
+  <section class="tabpage" id="scenes" role="tabpanel" aria-labelledby="scenesTab" hidden>
+    <div class="pagehead"><h1>场景库</h1><span class="subtle">选择模板后可修改指令</span></div>
+    <h2>工作台任务</h2><div class="sceneGrid" id="workScenes"></div>
+    <h2>批量实验</h2><div class="sceneGrid" id="expScenes"></div>
+    <p id="sceneNote" role="status"></p>
+  </section>
+  <section class="tabpage" id="assetsPanel" role="tabpanel" aria-labelledby="assetsTab" hidden>
+    <div class="pagehead"><h1>SimReady 物理资产</h1><button class="btn-primary" id="assetRefresh">重新扫描</button></div>
+    <div class="sheet">
+      <div class="sheethead"><strong id="assetSummary" role="status"></strong>
+        <input type="search" id="assetSearch" placeholder="搜索模型、物体或文件名" aria-label="搜索物理资产">
+        <label><input type="checkbox" id="assetIssues"> 只看异常和待复核项</label>
+        <button id="assetDownload" class="btn-secondary" disabled>导出完整报告</button>
+      </div>
+      <p class="subtle">检查项目模型的初始状态。密度仅按单一基础几何体估算，碰撞掩码不代表实际接触。通过初检不保证抓取成功。</p>
+      <div id="assetList"></div>
+    </div>
+  </section>
+  <section class="tabpage" id="labExp" role="tabpanel" aria-labelledby="experimentEntry" hidden></section>
 <dialog id="credentials">
   <h2 class="panel-title">方舟设置</h2>
   <p>请选择支持工具调用的模型。API Key 由 Windows 加密保存在本机，下次启动自动读取。保存时不调用模型。</p>
@@ -1081,10 +1173,4 @@
   <p id="configError" role="alert"></p>
   <div class="task-actions"><button id="saveArk" class="btn-primary">保存配置</button><button class="btn-secondary" id="closeArk">取消</button></div>
 </dialog>
-<dialog id="approval">
-  <h2 class="panel-title">确认抓取计划</h2>
-  <p id="goal"></p><p id="previousOrder" hidden></p><strong id="order"></strong><p id="distances"></p>
-  <p>请核对颜色、数量和顺序。60 秒内未确认将取消本次仿真。</p>
-  <div class="task-actions"><button class="btn-primary" id="approve">确认并执行</button><button class="btn-secondary" autofocus id="decline">取消</button></div>
-</dialog>
-<script src="/app.js"></script></body></html>
+<script src="/app.js"></script><script src="/experiments.js"></script><script src="/simready.js"></script></body></html>

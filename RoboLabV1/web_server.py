@@ -2,7 +2,11 @@
 import os
 import queue
 import math
+import chat_store
+import sqlite3
 import secrets
+import agent_rounds
+import experiments
 import json
 import re
 import subprocess
@@ -18,6 +22,7 @@ RUNS = ROOT / "runs"
 HOST = None
 WS_URL = None
 LOCK = threading.Lock()
+SESSION_LOCK = threading.Lock()
 ARK = read_config()
 if not all(ARK):
     ARK = (os.getenv("ARK_MODEL",""), os.getenv("ARK_API_KEY",""))
@@ -47,15 +52,23 @@ def simulation_args(path, body):
     elif not isinstance(task,str) or not task.strip() or "\x00" in task:
         raise ValueError("请输入任务指令")
     elif body.get("agent") is True:
-        if not all(ARK):
+        if not agent_rounds.simple(task) and not all(ARK):
             raise ValueError("请先配置方舟模型 ID 和 API Key")
         args = ["--ark","--web-confirm","--command="+task.strip()]
-        ids = body.get("memory", [])
+        ids = (chat_store.memory(RUNS,body["session"]) if "session" in body
+               else body.get("memory", []))
         if (not isinstance(ids,list) or len(ids)>4 or
                 not all(isinstance(i,str) and re.fullmatch("[a-f0-9]{32}",i) for i in ids)
                 or len(set(ids))!=len(ids)):
             raise ValueError("会话记录无效，请新建对话")
-        if ids:
+        if body.get("automatic") is True:
+            args.append("--auto-simulation")
+        if "session" in body:
+            sid=body["session"]
+            if not isinstance(sid,str) or not re.fullmatch("[a-f0-9]{32}",sid):
+                raise ValueError("无效会话")
+            args.append("--chat-id="+sid)
+        if ids and not agent_rounds.simple(task):
             args.append("--memory-ids="+",".join(ids))
     else:
         args = arguments(task)
@@ -87,7 +100,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/scene.bin":
             from scene3d import scene_bytes
             return self.send(scene_bytes(), "application/octet-stream")
-        if self.path in ("/", "/app.js", "/viewport.js", "/vendor/OrbitControls.js",
+        if self.path in ("/", "/app.js", "/simready.js", "/experiments.js", "/viewport.js", "/vendor/OrbitControls.js",
                          "/vendor/three.module.min.js", "/vendor/three.core.min.js"):
             name, mime = ("index.html", "text/html") if self.path == "/" else (self.path[1:], "text/javascript")
             return self.send((ROOT / "web" / name).read_bytes(), mime + "; charset=utf-8")
@@ -112,7 +125,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         global ARK
-        if (self.path not in ("/run","/agent","/decision","/control","/debug","/preview") or self.headers.get("Host") != HOST or
+        if (self.path not in ("/simready","/experiments","/rounds","/run","/agent","/decision","/control","/debug","/preview","/chats") or self.headers.get("Host") != HOST or
                 self.headers.get("Origin") != "http://" + HOST or
                 self.headers.get("Content-Type") != "application/json"):
             return self.send_error(403)
@@ -123,6 +136,31 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length))
             if not isinstance(body,dict):
                 raise ValueError("请求格式不正确")
+            if self.path == "/simready":
+                import simready
+                if not simready.LOCK.acquire(False):
+                    return self.send({"error":"资产扫描进行中，请稍后重试"},status=409)
+                try:
+                    return self.send(simready.scan())
+                except (ImportError, AttributeError, RuntimeError, ValueError, OSError):
+                    return self.send({"error":"扫描未完成，请核对 MuJoCo 版本和项目依赖"},status=500)
+                finally:
+                    simready.LOCK.release()
+            if self.path == "/experiments":
+                with SESSION_LOCK:
+                    if body.get("action")!="plan":
+                        with chat_store.database(RUNS) as db:
+                            chat_store.session(db,body.get("session"))
+                    response=experiments.handle(RUNS,body,LOCK)
+                return self.send(response)
+            if self.path == "/chats":
+                with SESSION_LOCK:
+                    if body.get("action")=="delete" and LOCK.locked():
+                        return self.send({"error":"请等待仿真结束后再删除对话"},status=409)
+                    response=chat_store.manage(RUNS,body)
+                return self.send(response)
+            if self.path == "/rounds":
+                return self.send(agent_rounds.prepare(RUNS,body))
             if self.path == "/control":
                 token, cmd = body.get("control"), body.get("cmd")
                 if cmd == "push":
@@ -164,16 +202,21 @@ class Handler(BaseHTTPRequestHandler):
                 ARK = (model.strip(),key.strip())
                 return self.send({"configured":True})
             args = simulation_args(self.path,body)
+        except sqlite3.Error:
+            return self.send({"error":"无法读写本地对话数据库"},status=500)
         except ValueError as exc:
             return self.send({"error": str(exc)}, status=400)
         if not LOCK.acquire(False):
             return self.send({"error":"已有仿真正在运行"},status=409)
         try:
-            self.stream_simulation(args)
+            turn=chat_store.Turn(RUNS,body) if self.path=="/run" and "session" in body else None
+            self.stream_simulation(args,turn)
+        except (sqlite3.Error,ValueError):
+            self.send({"error":"会话不可用，请刷新页面"},status=409)
         finally:
             LOCK.release()
 
-    def stream_simulation(self, args):
+    def stream_simulation(self, args, turn=None):
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
@@ -183,10 +226,10 @@ class Handler(BaseHTTPRequestHandler):
         def write(line):
             self.wfile.write(line)
             self.wfile.flush()
-        stream_simulation(args,write)
+        stream_simulation(args,write,turn)
 
 
-def stream_simulation(args,write):
+def stream_simulation(args,write,turn=None):
     cmd = [sys.executable, "-X", "utf8", str(ROOT / "lab.py"),
            "--project", str(ROOT.parent), "--physics", "--frames",
            "--jsonl", "--live", *args]
@@ -212,6 +255,8 @@ def stream_simulation(args,write):
                         finished = event.get("tool") == "finish"
                     except ValueError:
                         continue
+                    if turn:
+                        turn.record(event)
                     if event.get("tool") == "approval":
                         token = secrets.token_urlsafe(24)
                         reply = PENDING[token] = queue.Queue()
@@ -254,9 +299,13 @@ def socket_session(ws):
         if not LOCK.acquire(False):
             raise ValueError("已有仿真正在运行")
         try:
-            stream_simulation(args, lambda line: ws.send(line.decode("utf8")))
+            body=request["body"]
+            turn=chat_store.Turn(RUNS,body) if request["path"]=="/run" and "session" in body else None
+            stream_simulation(args, lambda line: ws.send(line.decode("utf8")),turn)
         finally:
             LOCK.release()
+    except sqlite3.Error:
+        ws.send(json.dumps({"error":"无法读写本地会话数据库"})+"\n")
     except (ConnectionClosed,TimeoutError):
         return
     except ValueError as exc:

@@ -10,11 +10,11 @@ from scripts import agent
 
 def test_ark(monkeypatch):
     monkeypatch.setenv("ARK_API_KEY", "demo")
-    monkeypatch.setenv("ARK_MODEL", "test-model")
+    monkeypatch.delenv("ARK_MODEL", raising=False)
 
     def reply(req, timeout):
         body = json.loads(req.data)
-        assert body["model"] == "test-model"
+        assert body["model"] == "deepseek-v4-1-flash-economy-261017"
         assert body["messages"][-1]["content"] == "红放在蓝上面"
         assert req.get_header("Authorization") == "Bearer demo"
         assert timeout == 60

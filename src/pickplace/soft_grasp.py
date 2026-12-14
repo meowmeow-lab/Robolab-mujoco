@@ -74,7 +74,7 @@ class SoftTrial:
     attempts: int = 1
 
 
-def run_soft_trial(method: str, young: float, seed: int = 0, safety: float = 6.0) -> SoftTrial:
+def run_soft_trial(method: str, young: float, seed: int = 0, safety: float = 6.0, *, observer=None) -> SoftTrial:
     rng = np.random.default_rng(seed)
     model = build_soft_model(young)
     data = mujoco.MjData(model)
@@ -92,6 +92,8 @@ def run_soft_trial(method: str, young: float, seed: int = 0, safety: float = 6.0
     mujoco.mj_forward(model, data)
     task.arm.step(0.6)  # let the sponge settle
 
+    if observer:
+        observer(model, data, "start")
     if method == "position":
         limit = 100.0  # Menagerie's actuator force range; servo commanded fully closed
     else:
@@ -133,5 +135,7 @@ def run_soft_trial(method: str, young: float, seed: int = 0, safety: float = 6.0
         if held_width > 0.01:
             break
     camera.close()
+    if observer:
+        observer(model, data, "finish")
     compression = 1.0 - held_width / rest_width if lifted else float("nan")
     return SoftTrial(method, young, lifted, compression, peak, limit, attempts)

@@ -1,5 +1,6 @@
 """RoboLab | MuJoCo only, Python 3.10+. No SDK required."""
 import argparse
+import agent_rounds
 import uuid
 import re
 import json
@@ -195,7 +196,11 @@ class Run:
                 t=time.perf_counter()
                 scene=self.env.scan()
                 self.log("rescan",{"attempt":attempt},scene,t)
-                check(c in scene and math.isfinite(scene[c]),"未找到目标，停止后续动作")
+                if c not in scene or not math.isfinite(scene[c]):
+                    self.log("fault",{"color":c},"下发前未定位目标，重新观察一次",t,False)
+                    scene=self.env.scan()
+                    self.log("rescan",{"attempt":attempt,"recovery":True},scene,t)
+                check(c in scene and math.isfinite(scene[c]),"复查仍未定位目标，停止后续动作")
                 t=time.perf_counter()
                 if inject:
                     inject=False
@@ -310,7 +315,7 @@ def followup_order(run,command):
 def plan_ark(run,command,provider):
     expected=followup_order(run,command)
     prompt="""只用工具完成固定台叠方块。每次只发一个调用。先 observe，再根据返回值判断。
-距离题必须用 rank，near 近到远，far 远到近。指定颜色顺序题可直接 submit，底到顶。
+距离题必须用 rank，near 近到远，far 远到近。指定颜色顺序也必须先 observe，随后跳过 rank 并调用 submit，底到顶。
 只支持单塔、每色一个。并排、原地放置、未知颜色、条件矛盾或无法满足时 decline，不可替换条件。
 本地额外禁止颜色 """ + str(sorted(run.forbidden))
     if run.memory:
@@ -318,6 +323,7 @@ def plan_ark(run,command,provider):
         if expected:
             prompt+="\n本次明确要求的底到顶顺序为 "+json.dumps(expected)
     messages=[dict(role="system",content=prompt),dict(role="user",content=command)]
+    agent_rounds.add_context(messages,getattr(run,'dialog',[]))
     retry_tool = None
     corrected = False
     for turn in range(6):
@@ -335,6 +341,11 @@ def plan_ark(run,command,provider):
         run.log("ark",{"turn":turn+1},name,t)
         check(not retry_tool or name==retry_tool,"纠错时切换了工具，停止规划")
         args,error=planning_args(name,fn.get("arguments"))
+        if not error and name=="submit" and run.selection is not None and args["order"]!=run.selection:
+            # Only allow repair of a permutation, never a change of membership.
+            if (isinstance(args["order"],list) and all(isinstance(v,str) for v in args["order"])
+                    and sorted(args["order"])==sorted(run.selection)):
+                error="顺序与 rank 结果不符。按底到顶提交 "+json.dumps(run.selection)
         if error:
             if corrected or turn==5 or name=="decline" or not isinstance(fn.get("arguments"),str):
                 run.log("reject",{"tool":name},error,t,False)
@@ -342,10 +353,13 @@ def plan_ark(run,command,provider):
             retry_tool=name
             corrected=True
             run.log("repair",{"tool":name},error,t,False)
-            result={"error":error,"retry":"仅修正当前工具的参数格式，保留用户的所有条件，重新调用 "+name}
+            result={"error":error,"retry":"仅根据错误修正当前工具参数，保留用户的所有条件，重新调用 "+name}
         else:
             if expected and name=="submit":
                 check(args["order"]==expected,"计划与要求沿用的顺序不符，已停止")
+            if name in ("rank","submit") and run.scene is None:
+                run.log("prerequisite",{"before":name},"自动补充场景观察",t)
+                run.call("observe",{})
             result=run.call(name,args)
             if retry_tool:
                 run.log("repaired",{"tool":name},"参数校验通过",t)
@@ -359,7 +373,7 @@ def report(run,args,status):
     import datetime
     path=args.out/(run.id+".html")
     record=dict(task_id=run.id,mode=run.env.label,seed=args.seed,goal=args.command,status=status,
-                events=run.events,plan=run.plan or [],engine="方舟" if args.ark else "本地规则")
+                events=run.events,plan=run.plan or [],engine="本地工具" if run.events[0]["result"].get("route")=="local" else ("方舟" if args.ark else "本地规则"))
     raw=json.dumps(record,ensure_ascii=False).replace("<","\\u003c")
     path.write_text((ROOT/"trace.tpl").read_text(encoding="utf8").replace("RECORD_HERE",raw),encoding="utf8")
     print(path,file=sys.stderr)
@@ -398,6 +412,8 @@ def main():
     p.add_argument("--debug-scene",action="store_true")
     p.add_argument("--scene-preview",action="store_true")
     p.add_argument("--web-confirm",action="store_true",help="Wait for web approval of the submitted plan")
+    p.add_argument("--auto-simulation",action="store_true")
+    p.add_argument("--chat-id",default="")
     p.add_argument("--memory-ids",default="")
     p.add_argument("--command",help="自定义中文任务，需 --ark")
     p.add_argument("--avoid",choices=list(CN),action="append",default=[])
@@ -424,8 +440,14 @@ def main():
         p.error("请在中文指令中指定数量与方向")
     provider=None
     model=None
+    spec=None
     if a.ark:
         a.command=a.command or DEFAULT
+        if a.web_confirm:
+            try:
+                spec=agent_rounds.simple(a.command)
+            except ValueError as exc:
+                p.error(str(exc))
         model=os.getenv("ARK_MODEL")
         key=os.getenv("ARK_API_KEY")
         if not model and not key:
@@ -434,7 +456,7 @@ def main():
         if not a.jsonl:
             model=model or input("方舟模型 ID：").strip()
             key=key or getpass("API Key（隐藏）：").strip()
-        if not key or not model:
+        if not spec and (not key or not model):
             p.error("请设置 ARK_MODEL 与 ARK_API_KEY")
         provider=lambda history:ask(history,key,model)
         if a.command==DEFAULT and "red" not in a.avoid:
@@ -492,7 +514,8 @@ def main():
         stream=stack.enter_context((a.out/(run.id+".jsonl")).open("w",encoding="utf8"))
         start=run.started
         run.log("start",{},dict(goal=a.command,seed=a.seed,forbidden=a.avoid,mode=env.label,
-                planner="ark" if a.ark else "rules",model=model,inject=a.inject),start)
+                planner="ark" if a.ark else "rules",route="local" if spec else ("ark" if a.ark else "rules"),model=None if spec else model,inject=a.inject),start)
+        execution_start=None
         status="中止"
         code=1
         try:
@@ -501,21 +524,30 @@ def main():
                 if a.memory_ids:
                     run.memory=verified_history(a.out,a.memory_ids.split(","))
                     run.log("memory",{"ids":a.memory_ids.split(",")},run.memory,start)
-            plan(run,a,provider)
+            if spec:
+                agent_rounds.direct(run,spec)
+            else:
+                if a.chat_id:
+                    dialog=agent_rounds.recent(a.out.resolve(),a.chat_id,skip_current=True)
+                    run.dialog=dialog
+                plan(run,a,provider)
             if a.preview:
                 status="仅预览"
             else:
                 if a.web_confirm:
-                    run.log("approval",{},run.plan,start)
-                    decision=sys.stdin.readline().strip()
-                    check(decision=="approve:"+run.id,"已取消或确认超时，未执行抓取")
-                    run.log("approved",{},run.plan,time.perf_counter())
+                    automatic=bool(a.auto_simulation and spec and a.physics and a.live)
+                    if not automatic:
+                        run.log("approval",{},run.plan,start)
+                        decision=sys.stdin.readline().strip()
+                        check(decision=="approve:"+run.id,"已取消或确认超时，未执行抓取")
+                    run.log("approved",{"automatic":automatic},run.plan,time.perf_counter())
                 elif a.ark and a.command!=DEFAULT:
                     check(not a.jsonl and sys.stdin.isatty(),"自定义指令需交互确认，可使用 --preview")
                     print("底到顶："," → ".join(CN[c] for c in run.plan))
                     check(input("核对条件后输入 y 执行：").strip().lower()=="y","已取消")
                 if a.live:
                     view.start()
+                execution_start=env.data.time if a.physics else None
                 run.execute(a.inject)
                 status="仿真验收通过" if a.physics else "离线逻辑通过"
             code=0
@@ -528,7 +560,8 @@ def main():
         except Exception as exc:
             status="用户停止仿真" if a.live and isinstance(exc, StopSimulation) else "执行异常 "+type(exc).__name__
         finally:
-            run.log("finish",{},dict(status=status,verified=run.done,plan=run.plan,exit_code=code),start,code==0)
+            seconds=round(env.data.time-execution_start,4) if execution_start is not None else None
+            run.log("finish",{},dict(status=status,sim_seconds=seconds,verified=run.done,plan=run.plan,exit_code=code),start,code==0)
             report(run,a,status)
         if a.viewer:
             while env.viewer.is_running():

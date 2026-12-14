@@ -54,6 +54,7 @@ class SimView:
         if self.web3d:
             from scene3d import pose
             frame = pose(self.env)
+            frame["cubes"]={c:data.xpos[i].round(6).tolist() for c,i in self.env.h.cube_bodies.items()}
         else:
             self.renderer.update_scene(data, camera=self.camera, scene_option=self.options)
             buf = io.BytesIO()

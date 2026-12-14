@@ -12,6 +12,7 @@ from pickplace.scene import CUBE_COLORS
 
 NAMES = dict(zip(CUBE_COLORS, "红绿蓝黄"))
 URL = "https://ark.cn-beijing.volces.com/api/v3/chat/completions"
+DEFAULT_MODEL = "deepseek-v4-1-flash-economy-261017"
 PROMPT = """你是仿真叠方块指令解析器。仅输出一个 JSON 对象，不加 Markdown。
 只有 red、green、blue、yellow 各一个，只支持将指定方块依次放在固定目标台叠成一摞。
 例如“红色放在蓝色上面”输出 {"colors":["blue","red"]}，顺序必须从底到顶。
@@ -34,7 +35,7 @@ def validate(plan):
 
 
 def ark(command):
-    model = os.getenv("ARK_MODEL") or input("方舟模型 ID：").strip()
+    model = os.getenv("ARK_MODEL") or DEFAULT_MODEL
     key = os.getenv("ARK_API_KEY") or getpass("方舟 API Key（隐藏输入，仅本次有效）：").strip()
     if not model or not key:
         raise ValueError("缺少方舟模型 ID 或 API Key")

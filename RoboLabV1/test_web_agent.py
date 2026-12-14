@@ -135,7 +135,7 @@ class AgentTests(unittest.TestCase):
     def test_expired(self):
         self.assertEqual(request("/decision", {"token":"old","approve":True}).do_POST()[0],409)
 
-    def simulate(self, approve, goal="避开红色，选最近的一块", folder=None, memory=None):
+    def simulate(self, approve, goal="避开红色，选最近的一块", folder=None, memory=None, **extra):
         proc = subprocess.Popen
         events = []
         frames = []
@@ -156,7 +156,7 @@ class AgentTests(unittest.TestCase):
                     self.assertEqual(request("/decision",decision).do_POST()[0],200)
                     self.assertEqual(request("/decision",decision).do_POST()[0],409)
 
-            handler=request("/run",{"agent":True,"task":goal,"memory":memory or []})
+            handler=request("/run",{"agent":True,"task":goal,"memory":memory or [],**extra})
             handler.wfile=io.BytesIO()
             handler.wfile.write=receive
             handler.send_response=handler.send_header=handler.end_headers=lambda *a:None
@@ -170,9 +170,14 @@ class AgentTests(unittest.TestCase):
     def test_approve(self):
         from lab import verified_history, Refuse
         with tempfile.TemporaryDirectory() as tmp:
-            events=self.simulate(True,folder=tmp)
+            with patch.object(web,"RUNS",Path(tmp)):
+                sid=request("/chats",{"action":"new"}).do_POST()[1]["id"]
+                events=self.simulate(True,folder=tmp,session=sid)
             uid=events[0]["task_id"]
-            follow=self.simulate(False,"按刚才的顺序再来一次",folder=tmp,memory=[uid])
+            with patch.object(web,"RUNS",Path(tmp)):
+                follow=self.simulate(False,"按刚才的顺序再来一次",folder=tmp,session=sid)
+                data=request("/chats",{"action":"restore"}).do_POST()[1]
+                self.assertEqual([t["verified"] for t in data["turns"]],[True,False])
             context=next(e for e in follow if e["tool"]=="memory")
             self.assertEqual(context["result"],[dict(order=["green"],excluded=["red"],direction="near")])
             self.assertLess(context["seq"],next(e["seq"] for e in follow if e["tool"]=="observe"))

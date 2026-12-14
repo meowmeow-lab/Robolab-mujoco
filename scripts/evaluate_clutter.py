@@ -76,9 +76,15 @@ class EpisodeResult:
     transparent_cleared: int = 0
     transparent_hits: int = 0  # attempts that shoved the transparent object without picking it
     diverged: bool = False
+    trace: list[dict] = field(default_factory=list)
+    start_ids: list[int] = field(default_factory=list)
+    delivered_ids: list[int] = field(default_factory=list)
+    remaining_ids: list[int] = field(default_factory=list)
+    outside_ids: list[int] = field(default_factory=list)
+    transparent_ids: list[int] = field(default_factory=list)
 
 
-def run_episode(seed: int, condition: str, method: str) -> EpisodeResult:
+def run_episode(seed: int, condition: str, method: str, *, observer=None, config=None) -> EpisodeResult:
     inj = CONDITIONS[condition]
     rng = np.random.default_rng(seed)
     objects = sample_objects(rng, EpisodeConfig(injection=inj))
@@ -87,7 +93,7 @@ def run_episode(seed: int, condition: str, method: str) -> EpisodeResult:
     data = mujoco.MjData(model)
     camera = DepthCamera(model, np.random.default_rng([seed, 7]))
     injector = FailureInjector(model, handles, inj, seed)
-    cfg = METHODS[method]
+    cfg = config if config is not None else METHODS[method]
     bodies = handles.object_bodies
 
     def pos(k: int) -> np.ndarray:
@@ -99,8 +105,13 @@ def run_episode(seed: int, condition: str, method: str) -> EpisodeResult:
     glass = [k for k, o in enumerate(objects) if o.transparent]
     glass_pos0: dict[int, np.ndarray] = {}
 
+    trace = []
+    def zones():
+        return {k: "source" if in_bin(pos(k)) else "target" if in_tote(pos(k)) else "outside"
+                for k in start_in_bin}
+
     def on_event(name: str, rec: AttemptRecord, d: mujoco.MjData) -> None:
-        nonlocal failed_attempts
+        nonlocal failed_attempts, previous
         if name == "grasp_chosen":
             xy = rec.grasp.position[:2]
             near = [k for k in range(len(objects)) if in_bin(pos(k)) and np.linalg.norm(pos(k)[:2] - xy) < 0.05]
@@ -116,6 +127,13 @@ def run_episode(seed: int, condition: str, method: str) -> EpisodeResult:
             if t < 0 or np.linalg.norm(pos(t) - tcp) > 0.04:
                 state["slip_true"] = int(state["slip_true"]) + 1  # type: ignore[call-overload]
         elif name == "attempt_end":
+            current = zones()
+            trace.append(dict(attempt=len(trace)+1, seconds=round(float(d.time-start_time),3),
+                              outcome=rec.outcome, injected=list(rec.injected),
+                              changes=[[k,previous[k],zone] for k,zone in current.items() if previous[k]!=zone]))
+            previous = current
+            if observer:
+                observer(model, data, rec.outcome)
             n_tote = sum(in_tote(pos(k)) for k in range(len(objects)))
             if n_tote <= int(state["tote"]):  # type: ignore[call-overload]
                 failed_attempts += 1
@@ -132,11 +150,19 @@ def run_episode(seed: int, condition: str, method: str) -> EpisodeResult:
     settle_pile(model, data, handles, objects, rng, task.q_observe)
     start_in_bin = [k for k in range(len(objects)) if in_bin(pos(k))]
 
+    if observer:
+        observer(model, data, "start")
+    previous = zones()
+    start_time = data.time
     warn0 = int(data.warning[mujoco.mjtWarning.mjWARN_BADQACC].number)
     t0 = time.time()
-    log = task.run()
-    wall = time.time() - t0
-    camera.close()
+    try:
+        log = task.run()
+        wall = time.time() - t0
+        if observer:
+            observer(model, data, "finish")
+    finally:
+        camera.close()
 
     cleared = [k for k in start_in_bin if not in_bin(pos(k))]
     tote = [k for k in range(len(objects)) if in_tote(pos(k))]
@@ -147,6 +173,12 @@ def run_episode(seed: int, condition: str, method: str) -> EpisodeResult:
         for i in a.injected:
             injected[i] = injected.get(i, 0) + 1
     return EpisodeResult(
+        trace=trace,
+        start_ids=start_in_bin,
+        delivered_ids=sorted(set(start_in_bin) & set(tote)),
+        remaining_ids=sorted(set(start_in_bin) - set(cleared)),
+        outside_ids=sorted(set(cleared) - set(tote)),
+        transparent_ids=sorted(set(start_in_bin) & set(glass)),
         seed=seed,
         n_objects=len(objects),
         n_in_bin_start=len(start_in_bin),
