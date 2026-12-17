@@ -54,7 +54,15 @@ def simulation_args(path, body):
     elif body.get("agent") is True:
         if not agent_rounds.simple(task) and not all(ARK):
             raise ValueError("请先配置方舟模型 ID 和 API Key")
+        backend = body.get("planner_backend", "native")
+        if backend not in ("native", "langgraph"):
+            raise ValueError("不支持的规划器")
         args = ["--ark","--web-confirm","--command="+task.strip()]
+        if backend == "langgraph":
+            import importlib.util
+            if importlib.util.find_spec("langgraph") is None and not agent_rounds.simple(task):
+                raise ValueError("LangGraph 未安装，请查看规划对照说明")
+            args.append("--planner-backend=langgraph")
         ids = (chat_store.memory(RUNS,body["session"]) if "session" in body
                else body.get("memory", []))
         if (not isinstance(ids,list) or len(ids)>4 or
@@ -95,6 +103,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         if self.path == "/agent":
             return self.send({"configured": all(ARK), "model": ARK[0]})
+        if self.path == "/planner-compare":
+            return self.send((ROOT / "planner_compare.html").read_bytes(), "text/html; charset=utf-8")
         if self.path == "/transport":
             return self.send({"socket": WS_URL})
         if self.path == "/scene.bin":
