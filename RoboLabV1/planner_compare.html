@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoboLab · 规划对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f1;color:#243329;font:16px/1.55 system-ui,sans-serif}
+main{max-width:980px;margin:32px auto;padding:0 16px}header,section{background:#fff;padding:20px;border:1px solid #d5dfd6;border-radius:14px;margin-bottom:14px}header{border-top:4px solid #24775b}h1,h2,p{margin:0 0 12px}strong,small{color:#176445}input,button,select{font:inherit;max-width:100%}button{cursor:pointer}pre{padding:12px;background:#f2f6f3;white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:left;padding:6px 10px;border-bottom:1px solid #d5dfd6}@media(max-width:620px){.pair{grid-template-columns:1fr}}
+</style><main>
+<header><small>ROBOLAB / BENCHMARK</small><h1>同一批任务，两个规划器</h1><p>只读实验报告。不联网、不调用模型、不控制机械臂。</p>
+<label for="report">选择实验 JSON：</label><input id="report" type="file" accept=".json,application/json"></header>
+<section id="status" role="status">尚未导入数据。请选择基准脚本生成的 JSON。</section>
+<section id="result" hidden><h2>同批汇总</h2><p id="mode"></p><ul id="summary"></ul>
+<p>结果一致不等于两版都通过。耗时仅为本机离线规划，非模型请求时间。</p>
+<label for="filter">筛选：</label><select id="filter"><option value="all">全部</option><option value="diff">有差异</option><option value="fail">有版本未通过</option></select>
+<div class="scroll"><table><caption id="count"></caption><thead><tr><th>用例</th><th>原生 ReAct</th><th>LangGraph</th><th>是否一致</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<section id="detail" hidden><h2 id="caseTitle"></h2><div class="pair"><div><strong>原生 ReAct</strong><pre id="native"></pre></div><div><strong>LangGraph</strong><pre id="langgraph"></pre></div></div></section></main>
+<!-- EMBED_REPORT -->
+<script>
+'use strict';
+const $=id=>document.getElementById(id), modes=['native','langgraph'], titles={native:'原生 ReAct',langgraph:'LangGraph'};
+const make=(tag,t)=>{const el=document.createElement(tag);el.textContent=t;return el;};
+const fmt=n=>n.toLocaleString('zh-CN',{maximumFractionDigits:2});
+function normalize(d){
+ if(!d||d.schema_version!==1||d.mode!=='offline_mock'||!Array.isArray(d.cases)||!d.cases.length||d.cases.length>10000)throw Error('请选择 schema_version 1 的离线对照报告。');
+ for(const c of d.cases){
+  if(!c||typeof c.case_id!=='string'||typeof c.equivalent!=='boolean')throw Error('报告行缺少用例名称或一致性结果。');
+  for(const k of modes){const r=c[k];if(!r||typeof r.passed!=='boolean'||!Number.isSafeInteger(r.model_calls)||r.model_calls<0||!Number.isSafeInteger(r.tool_calls)||r.tool_calls<0||!Number.isFinite(r.planner_ms)||r.planner_ms<0)throw Error('报告行缺少通过标记、调用次数或耗时。');}
+ }
+ return d;
+}
+function metrics(cs,k){const ms=cs.map(c=>c[k].planner_ms).sort((a,b)=>a-b);const q=p=>ms[Math.ceil(ms.length*p)-1];const sum=f=>cs.reduce((s,c)=>s+c[k][f],0);return {pass:cs.filter(c=>c[k].passed).length,model:sum('model_calls'),tool:sum('tool_calls'),p50:q(.5),p95:q(.95)};}
+function selectCases(cs,f){return cs.filter(c=>f==='all'||(f==='diff'&&!c.equivalent)||(f==='fail'&&(!c.native.passed||!c.langgraph.passed)));}
+let report, serial=0;
+function rows(){
+ const cs=selectCases(report.cases,$('filter').value);
+ $('count').textContent=cs.length+' / '+report.cases.length+' 条用例';$('detail').hidden=true;$('rows').replaceChildren();
+ for(const c of cs){
+  const tr=document.createElement('tr'),td=document.createElement('td'),b=make('button',c.case_id+(c.seed==null?'':' · '+String(c.seed)));
+  b.type='button';b.onclick=()=>{$('caseTitle').textContent=b.textContent;for(const k of modes)$(k).textContent=JSON.stringify(c[k],null,2);$('detail').hidden=false;};td.append(b);tr.append(td);
+  for(const k of modes){const r=c[k];tr.append(make('td',(r.passed?'通过':'未通过')+' · '+fmt(r.planner_ms)+' ms'));}
+  tr.append(make('td',c.equivalent?'一致':'不同'));$('rows').append(tr);
+ }
+}
+function render(d){
+ report=normalize(d);$('summary').replaceChildren();
+ $('mode').textContent='离线回放：以下“模型调用”是向固定模拟脚本请求的次数。没有访问模型、不消耗 Token，也没有运行 MuJoCo 物理。';
+ for(const k of modes){const m=metrics(d.cases,k);$('summary').append(make('li',titles[k]+'：'+m.pass+'/'+d.cases.length+' 通过；模拟模型 '+m.model+' 次，工具 '+m.tool+' 次；本地规划 p50 '+fmt(m.p50)+' ms，p95 '+fmt(m.p95)+' ms。'));}
+ $('summary').append(make('li','行为一致 '+d.cases.filter(c=>c.equivalent).length+'/'+d.cases.length+'。'));
+ $('result').hidden=false;$('filter').value='all';rows();
+}
+$('filter').onchange=()=>{if(report)rows();};
+$('report').onchange=async e=>{
+ const id=++serial,file=e.target.files[0];if(!file)return;report=undefined;$('result').hidden=true;$('detail').hidden=true;$('status').textContent='读取中…';
+ try{if(file.size>5*1024*1024)throw Error('文件超过 5 MiB。');const data=JSON.parse(await file.text());if(id!==serial)return;render(data);$('status').textContent='已加载 '+file.name+'（仅本地读取）。';}
+ catch(error){if(id===serial)$('status').textContent='无法导入：'+error.message;}
+ finally{if(id===serial)e.target.value='';}
+};
+const bundled=$('bundled-report');
+if(bundled){try{render(JSON.parse(bundled.textContent));$('status').textContent='已显示本次实测的离线报告。';}catch(error){$('status').textContent='内置报告不可用：'+error.message;}}
+</script></html>
+

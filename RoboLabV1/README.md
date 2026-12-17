@@ -4,6 +4,17 @@
 
 前三个场景同时检查原始 XML 和项目运行配置。料箱使用种子 0，海绵使用 6 kPa 和 Euler。其余文件独立加载。质量单位 kg，主惯量 kg·m²，估算密度 kg/m³。只对单一基础几何体的运动体估算密度。柔体按节点汇总质量。检查碰撞掩码与滑动摩擦，未做完整接触对分析、动态稳定性或真机校准。
 
+## 规划器对照（实验分支）
+
+工作台与 CLI 的真实方舟任务默认优先 LangGraph。工作台可手选「方舟 · 原生 ReAct（手动）」和「本地规则」。明确的颜色顺序仍直接走本地规则，即使从方舟模式提交也不需要方舟配置或 LangGraph。自由指令开始前若 LangGraph 依赖不可用，默认模式会回退至原生 ReAct，Chrome 任务卡、JSONL 开始事件和 CLI 都会标明原因；运行中的模型错误不会触发换框架重试。CLI 可加 `--planner-backend native` 固定原生，或加 `--planner-backend langgraph` 严格要求图版。
+
+- **不花 API 额度：**用 Python 3.11+ 安装可选依赖 `python -m pip install -r requirements-planner-compare.txt`。在本目录运行 `python benchmark_planners.py --repeats 5 --output planner_benchmark.json`。双击 `planner_compare.html` 或在工作台点「离线对照报告」，选生成的 JSON。
+- **启用 LangGraph 主路径：**在 `start_web.cmd` 使用的同一个 Python 3.11+ 环境运行 `python -m pip install -r requirements-planner-compare.txt`，再启动工作台。对照真实自由指令时两边各新开一个空会话；同一个方舟入口按量计费。无需花额度时用离线对照脚本。
+- **审批范围不变：**工作台仍是现有的 60 秒审批与活动子进程；断线/退出不会自动重发，也没有接入离线持久恢复原型。
+- **实验边界：**离线脚本使用模拟模型回放及轻量假环境，不运行物理、不联网；用于验证流程、输入和工具动作一致及本机调度开销，不用于判断真实模型质量、真实 Token 花费或最终抓取成功率。后续真实对照应固定模型、工具、提示和种子，逐请求记录 usage 和耗时，交替运行顺序，并将规则捷径分开统计。
+
+详见 [对照的用例、指标与限制](PLANNER_BENCHMARK.md)。
+
 ## 跨种子验证
 
 在实验中心打开已结束的普通批次，找到带有候选方案的轮次，点击「跨种子验证」。系统从原批次最后一个计划种子的下一号开始，连续取 5 个种子，每个种子依次运行原策略和候选策略，共 10 轮。重复点击同一批次的验证会复用相同种子，便于复核。

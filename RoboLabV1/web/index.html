@@ -1104,10 +1104,11 @@
         </section>
         <div class="composer">
           <div class="composer-head">
-            <select id="planner" aria-label="规划模式"><option value="rules">本地规则</option><option value="ark">AI Agent · 方舟</option></select>
+            <select id="planner" aria-label="规划模式"><option value="ark">方舟 · LangGraph 优先</option><option value="native">方舟 · 原生 ReAct（手动）</option><option value="rules">本地规则</option></select>
             <button id="configure" class="quiet">方舟设置</button>
+            <a href="/planner-compare" target="_blank" rel="noopener noreferrer">离线对照报告</a>
           </div>
-          <p class="agent-note" id="agentNote" hidden>明确顺序可本地执行。自由指令及近期对话、观测和验收摘要会发送给方舟，按量计费，需确认计划。</p>
+          <p class="agent-note" id="agentNote" hidden>明确顺序走本地规则，不调用模型。自由指令默认用 LangGraph；当前环境缺少依赖才会回退至原生 ReAct，任务卡会标明实际路径。方舟调用按量计费，执行前仍需确认计划。</p>
         <div id="queueOptions" hidden style="font-size:13px;margin:6px 0">
           <label><input type="checkbox" id="autoRun"> 自动执行明确顺序（仅仿真）</label>
           <div id="batchProgress" hidden role="status" style="max-height:118px;overflow:auto;padding:8px;background:#eff6ff;color:#244777;border-radius:10px;margin-top:6px;line-height:1.6"></div>

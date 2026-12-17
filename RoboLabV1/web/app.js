@@ -8,7 +8,7 @@ let rows=[],index=0,timer,filter=false,live=false
 const badge=$('.replay-badge span')
 const initial='避开红色，从近到远取两个方块堆叠'
 const planner=$('#planner'), config=$('#credentials'), approval=$('#approval')
-const agentMode=()=>planner.value==='ark'
+const agentMode=()=>planner.value==='ark'||planner.value==='native'
 let session=null, draft='', countdown=null
 const runLabel=()=>agentMode()?'发送指令':'运行仿真'
 const post=(url,data)=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
@@ -47,9 +47,16 @@ function makeTurn(goal,agent){
   $('#turns').append(row)
   return answer
 }
+function routeText(start){
+  if(!start?.planner_backend)return ''
+  if(start.planner_fallback)return '实际：方舟 · 原生 ReAct（LangGraph 依赖不可用，已回退）'
+  return ({langgraph:'实际：方舟 · LangGraph',native:'实际：方舟 · 原生 ReAct',local_rules:'实际：本地规则（未调用模型）'})[start.planner_backend]||''
+}
 function renderAnswer(answer,events,pending=false){
   const open=answer.querySelector('details')?.open
   answer.replaceChildren(answer.firstChild)
+  const route=routeText(events.find(e=>e.tool==='start')?.result)
+  if(route)answer.append(element('div',route,'agent-note'))
   const tools=events.filter(e=>['memory','observe','rank','repair','repaired','fault','pick_place','verify','reject'].includes(e.tool))
   if(tools.length){
     const detail=element('details',undefined,'trace')
@@ -106,7 +113,6 @@ async function chats(action,id=session?.id,title){
   for(const t of data.turns)renderAnswer(makeTurn(t.goal,t.agent),t.events)
   if(!['rename','sync'].includes(action)){
     task.value=''
-    if(data.turns.length)planner.value=data.turns.at(-1).agent?'ark':'rules'
     planner.onchange()
   }
   suggestions()
@@ -195,7 +201,7 @@ $('#saveArk').onclick=async()=>{
     const response=await post('/agent',{model:$('#modelID').value,key:$('#arkKey').value})
     if(!response.ok)throw Error((await response.json()).error)
     config.close()
-    planner.value='ark'
+    if(!agentMode())planner.value='ark'
     planner.onchange()
     $('#notice').textContent='已保存到本机，下次启动自动读取。首次规划时验证连接。'
   }catch(err){$('#configError').textContent=err.message}
@@ -218,7 +224,7 @@ function describe(e){
     case 'ark':return '方舟选择工具 · '+({observe:'观察场景',rank:'距离排序',submit:'提交顺序',decline:'无法执行'}[r]||r)
     case 'approval':return '计划待确认 · '+names(r)
     case 'approved':return (e.args.automatic?'自动执行 · ':'已确认 · ')+names(r)
-    case 'start':return r.goal
+    case 'start':return [r?.goal,routeText(r)].filter(Boolean).join(' · ')
     case 'finish':return r.status+' · 已验证 '+(names(r.verified)||'无')
     case 'observe':case 'rescan':return Object.entries(r).map(([c,d])=>colors[c]+' '+d+' mm').join(' · ')
     case 'submit':case 'rank':return names(r)
@@ -421,7 +427,7 @@ async function simulate(path,automatic=false){
   const job=path==='/run', preview=path==='/preview'
   if(job&&!task.value.trim())throw Error('请输入任务指令或选择示例')
   if(job&&!session)throw Error('请刷新页面以载入会话')
-  const response=await openSimulation(path,job?{automatic,task:task.value,agent:agentMode(),session:session.id,inject:$('#inject').checked}:{})
+  const response=await openSimulation(path,job?{automatic,task:task.value,agent:agentMode(),planner_backend:planner.value==='native'?'native':'auto',session:session.id,inject:$('#inject').checked}:{})
   if(!response.ok)throw Error((await response.json()).error)
   const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
   const events=[]
