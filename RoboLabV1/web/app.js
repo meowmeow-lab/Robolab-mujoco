@@ -8,7 +8,7 @@ let rows=[],index=0,timer,filter=false,live=false
 const badge=$('.replay-badge span')
 const initial='避开红色，从近到远取两个方块堆叠'
 const planner=$('#planner'), config=$('#credentials'), approval=$('#approval')
-const agentMode=()=>planner.value==='ark'
+const agentMode=()=>planner.value==='ark'||planner.value==='langgraph'
 let session=null, draft='', countdown=null
 const runLabel=()=>agentMode()?'发送指令':'运行仿真'
 const post=(url,data)=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
@@ -106,7 +106,7 @@ async function chats(action,id=session?.id,title){
   for(const t of data.turns)renderAnswer(makeTurn(t.goal,t.agent),t.events)
   if(!['rename','sync'].includes(action)){
     task.value=''
-    if(data.turns.length)planner.value=data.turns.at(-1).agent?'ark':'rules'
+    if(data.turns.length&&(!data.turns.at(-1).agent||!agentMode()))planner.value=data.turns.at(-1).agent?'ark':'rules'
     planner.onchange()
   }
   suggestions()
@@ -195,7 +195,7 @@ $('#saveArk').onclick=async()=>{
     const response=await post('/agent',{model:$('#modelID').value,key:$('#arkKey').value})
     if(!response.ok)throw Error((await response.json()).error)
     config.close()
-    planner.value='ark'
+    if(!agentMode())planner.value='ark'
     planner.onchange()
     $('#notice').textContent='已保存到本机，下次启动自动读取。首次规划时验证连接。'
   }catch(err){$('#configError').textContent=err.message}
@@ -421,7 +421,7 @@ async function simulate(path,automatic=false){
   const job=path==='/run', preview=path==='/preview'
   if(job&&!task.value.trim())throw Error('请输入任务指令或选择示例')
   if(job&&!session)throw Error('请刷新页面以载入会话')
-  const response=await openSimulation(path,job?{automatic,task:task.value,agent:agentMode(),session:session.id,inject:$('#inject').checked}:{})
+  const response=await openSimulation(path,job?{automatic,task:task.value,agent:agentMode(),planner_backend:planner.value==='langgraph'?'langgraph':'native',session:session.id,inject:$('#inject').checked}:{})
   if(!response.ok)throw Error((await response.json()).error)
   const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
   const events=[]
