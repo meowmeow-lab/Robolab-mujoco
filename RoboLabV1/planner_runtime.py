@@ -6,6 +6,30 @@ from typing import TypedDict
 
 MAX_TURNS = 6
 BACKENDS = ("native", "langgraph")
+GRAPH_UNAVAILABLE = "LangGraph 未安装或版本不兼容，请使用当前 Python 环境安装 requirements-planner-compare.txt"
+
+
+def graph_available():
+    try:
+        from langgraph.graph import END, START, StateGraph
+        from langgraph.runtime import Runtime
+        from langsmith import tracing_context
+    except ImportError:
+        return False
+    return True
+
+
+def select_backend(requested="auto"):
+    """Resolve before model/tool calls; never switch after a request has started."""
+    if requested == "native":
+        return "native", None
+    if requested not in ("auto", "langgraph"):
+        raise ValueError("不支持的规划器")
+    if graph_available():
+        return "langgraph", None
+    if requested == "langgraph":
+        raise ValueError(GRAPH_UNAVAILABLE)
+    return "native", GRAPH_UNAVAILABLE
 
 
 class PlannerSession:

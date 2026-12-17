@@ -52,17 +52,19 @@ def simulation_args(path, body):
     elif not isinstance(task,str) or not task.strip() or "\x00" in task:
         raise ValueError("请输入任务指令")
     elif body.get("agent") is True:
-        if not agent_rounds.simple(task) and not all(ARK):
-            raise ValueError("请先配置方舟模型 ID 和 API Key")
-        backend = body.get("planner_backend", "native")
-        if backend not in ("native", "langgraph"):
+        simple = agent_rounds.simple(task)
+        backend = body.get("planner_backend", "auto")
+        if backend not in ("auto", "native", "langgraph"):
             raise ValueError("不支持的规划器")
+        if not simple:
+            if backend == "langgraph":
+                from planner_runtime import select_backend
+                select_backend(backend)
+            if not all(ARK):
+                raise ValueError("请先配置方舟模型 ID 和 API Key")
         args = ["--ark","--web-confirm","--command="+task.strip()]
-        if backend == "langgraph":
-            import importlib.util
-            if importlib.util.find_spec("langgraph") is None and not agent_rounds.simple(task):
-                raise ValueError("LangGraph 未安装，请查看规划对照说明")
-            args.append("--planner-backend=langgraph")
+        if backend != "auto":
+            args.append("--planner-backend="+backend)
         ids = (chat_store.memory(RUNS,body["session"]) if "session" in body
                else body.get("memory", []))
         if (not isinstance(ids,list) or len(ids)>4 or
@@ -76,7 +78,7 @@ def simulation_args(path, body):
             if not isinstance(sid,str) or not re.fullmatch("[a-f0-9]{32}",sid):
                 raise ValueError("无效会话")
             args.append("--chat-id="+sid)
-        if ids and not agent_rounds.simple(task):
+        if ids and not simple:
             args.append("--memory-ids="+",".join(ids))
     else:
         args = arguments(task)

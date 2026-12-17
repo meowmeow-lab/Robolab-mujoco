@@ -6,10 +6,11 @@
 
 ## 规划器对照（实验分支）
 
-默认仍是原生 Python，不需要 LangGraph。工作台现在有「本地规则」「方舟 · 原生 ReAct」「方舟 · LangGraph（实验）」三个入口。本地规则不是第三个框架；两种方舟模式对同一条明确指令都可能走同一套本地解析。要对照规划器行为，用单独的离线脚本，不要靠点击两次同一个规则快捷提示。
+工作台与 CLI 的真实方舟任务默认优先 LangGraph。工作台可手选「方舟 · 原生 ReAct（手动）」和「本地规则」。明确的颜色顺序仍直接走本地规则，即使从方舟模式提交也不需要方舟配置或 LangGraph。自由指令开始前若 LangGraph 依赖不可用，默认模式会回退至原生 ReAct，Chrome 任务卡、JSONL 开始事件和 CLI 都会标明原因；运行中的模型错误不会触发换框架重试。CLI 可加 `--planner-backend native` 固定原生，或加 `--planner-backend langgraph` 严格要求图版。
 
 - **不花 API 额度：**用 Python 3.11+ 安装可选依赖 `python -m pip install -r requirements-planner-compare.txt`。在本目录运行 `python benchmark_planners.py --repeats 5 --output planner_benchmark.json`。双击 `planner_compare.html` 或在工作台点「离线对照报告」，选生成的 JSON。
-- **在工作台手动对照：**可选依赖必须装在 `start_web.cmd` 使用的 Python 环境。自由指令先选原生再选 LangGraph，各新建一个空会话，避免旧上下文混入。模型配置仍用同一个方舟入口，按量计费；两版保持原有的确认和物理验收。
+- **启用 LangGraph 主路径：**在 `start_web.cmd` 使用的同一个 Python 3.11+ 环境运行 `python -m pip install -r requirements-planner-compare.txt`，再启动工作台。对照真实自由指令时两边各新开一个空会话；同一个方舟入口按量计费。无需花额度时用离线对照脚本。
+- **审批范围不变：**工作台仍是现有的 60 秒审批与活动子进程；断线/退出不会自动重发，也没有接入离线持久恢复原型。
 - **实验边界：**离线脚本使用模拟模型回放及轻量假环境，不运行物理、不联网；用于验证流程、输入和工具动作一致及本机调度开销，不用于判断真实模型质量、真实 Token 花费或最终抓取成功率。后续真实对照应固定模型、工具、提示和种子，逐请求记录 usage 和耗时，交替运行顺序，并将规则捷径分开统计。
 
 详见 [对照的用例、指标与限制](PLANNER_BENCHMARK.md)。

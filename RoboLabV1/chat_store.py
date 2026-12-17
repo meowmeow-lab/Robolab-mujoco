@@ -95,7 +95,8 @@ class Turn:
             return
         result=event["result"]
         if tool=="start":
-            result=None
+            # Retain only the route label and fallback reason for replayed cards.
+            result={k:result[k] for k in ("planner_backend","planner_fallback") if k in result}
         self.events.append(dict(tool=tool,result=result,ok=event["ok"],args=event.get("args",{})))
         if tool in ("start","approval","approved","finish"):
             verified=(tool=="finish" and event["ok"] and result.get("exit_code")==0

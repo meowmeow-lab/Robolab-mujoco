@@ -371,7 +371,8 @@ def main():
     p.add_argument("--web3d",action="store_true",help="Stream MuJoCo body transforms")
     p.add_argument("--debug-scene",action="store_true")
     p.add_argument("--scene-preview",action="store_true")
-    p.add_argument("--planner-backend",choices=("native","langgraph"),default="native",help="Ark planning scheduler (default: native)")
+    p.add_argument("--planner-backend",choices=("auto","native","langgraph"),default="auto",
+                   help="Ark planner (default: LangGraph if installed; native if unavailable)")
     p.add_argument("--web-confirm",action="store_true",help="Wait for web approval of the submitted plan")
     p.add_argument("--auto-simulation",action="store_true")
     p.add_argument("--chat-id",default="")
@@ -384,7 +385,7 @@ def main():
         p.add_argument("--"+flag,action="store_true")
     a=p.parse_args()
     a.physics=a.physics or a.viewer
-    if a.planner_backend != "native" and not a.ark:
+    if a.planner_backend == "langgraph" and not a.ark:
         p.error("--planner-backend langgraph requires --ark")
     if a.web_confirm and not (a.live and a.ark and a.jsonl and not a.preview):
         p.error("Web confirmation requires live Agent mode")
@@ -404,24 +405,34 @@ def main():
     provider=None
     model=None
     spec=None
+    requested_backend=a.planner_backend
+    planner_fallback=None
     if a.ark:
         a.command=a.command or DEFAULT
-        if a.web_confirm:
+        # Simple, fully parsed instructions do not need a model or its credentials.
+        try:
+            spec=agent_rounds.simple(a.command)
+        except ValueError as exc:
+            p.error(str(exc))
+        if not spec:
+            from planner_runtime import select_backend
             try:
-                spec=agent_rounds.simple(a.command)
+                a.planner_backend,planner_fallback=select_backend(requested_backend)
             except ValueError as exc:
                 p.error(str(exc))
-        model=os.getenv("ARK_MODEL")
-        key=os.getenv("ARK_API_KEY")
-        if not model and not key:
-            from ark_config import read_config
-            model,key=read_config()
-        if not a.jsonl:
-            model=model or input("方舟模型 ID：").strip()
-            key=key or getpass("API Key（隐藏）：").strip()
-        if not spec and (not key or not model):
-            p.error("请设置 ARK_MODEL 与 ARK_API_KEY")
-        provider=lambda history:ask(history,key,model)
+            model=os.getenv("ARK_MODEL")
+            key=os.getenv("ARK_API_KEY")
+            if not model and not key:
+                from ark_config import read_config
+                model,key=read_config()
+            if not a.jsonl:
+                model=model or input("方舟模型 ID：").strip()
+                key=key or getpass("API Key（隐藏）：").strip()
+            if not key or not model:
+                p.error("请设置 ARK_MODEL 与 ARK_API_KEY")
+            provider=lambda history:ask(history,key,model)
+            if planner_fallback:
+                print("规划器回退为原生 ReAct："+planner_fallback,file=sys.stderr)
         if a.command==DEFAULT and "red" not in a.avoid:
             a.avoid.append("red")
         if re.search("旁边|并排|原地|移动到左|移动到右",a.command) and not a.web_confirm:
@@ -477,7 +488,9 @@ def main():
         stream=stack.enter_context((a.out/(run.id+".jsonl")).open("w",encoding="utf8"))
         start=run.started
         run.log("start",{},dict(goal=a.command,seed=a.seed,forbidden=a.avoid,mode=env.label,
-                planner="ark" if a.ark else "rules",planner_backend=("local_rules" if spec or not a.ark else a.planner_backend),route="local" if spec else ("ark" if a.ark else "rules"),model=None if spec else model,inject=a.inject),start)
+                planner="ark" if a.ark else "rules",planner_backend=("local_rules" if spec or not a.ark else a.planner_backend),
+                planner_requested=requested_backend if a.ark else None,planner_fallback=planner_fallback,
+                route="local" if spec else ("ark" if a.ark else "rules"),model=model,inject=a.inject),start)
         execution_start=None
         status="中止"
         code=1
