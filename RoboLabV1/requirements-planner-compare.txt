@@ -1,0 +1,2 @@
+# Optional; Python >=3.11. Native planner has no LangGraph dependency.
+langgraph==1.3.4
