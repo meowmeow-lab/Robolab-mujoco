@@ -312,7 +312,7 @@ def followup_order(run,command):
     return order
 
 
-def plan_ark(run,command,provider):
+def plan_ark(run,command,provider,backend="native"):
     expected=followup_order(run,command)
     prompt="""只用工具完成固定台叠方块。每次只发一个调用。先 observe，再根据返回值判断。
 距离题必须用 rank，near 近到远，far 远到近。指定颜色顺序也必须先 observe，随后跳过 rank 并调用 submit，底到顶。
@@ -324,50 +324,10 @@ def plan_ark(run,command,provider):
             prompt+="\n本次明确要求的底到顶顺序为 "+json.dumps(expected)
     messages=[dict(role="system",content=prompt),dict(role="user",content=command)]
     agent_rounds.add_context(messages,getattr(run,'dialog',[]))
-    retry_tool = None
-    corrected = False
-    for turn in range(6):
-        t=time.perf_counter()
-        msg=provider(messages)
-        check(isinstance(msg,dict),"模型响应格式不正确")
-        calls=msg.get("tool_calls") or []
-        check(isinstance(calls,list) and len(calls)==1,"模型未返回单个工具调用，请使用支持 Function Calling 的模型")
-        call=calls[0]
-        check(isinstance(call,dict) and isinstance(call.get("function"),dict)
-              and isinstance(call.get("id"),str) and call["id"],"模型工具调用缺少有效标识或函数")
-        fn=call["function"]
-        check(isinstance(fn.get("name"),str) and fn["name"] in TOOLS,"模型选择了不支持的工具")
-        name=fn["name"]
-        run.log("ark",{"turn":turn+1},name,t)
-        check(not retry_tool or name==retry_tool,"纠错时切换了工具，停止规划")
-        args,error=planning_args(name,fn.get("arguments"))
-        if not error and name=="submit" and run.selection is not None and args["order"]!=run.selection:
-            # Only allow repair of a permutation, never a change of membership.
-            if (isinstance(args["order"],list) and all(isinstance(v,str) for v in args["order"])
-                    and sorted(args["order"])==sorted(run.selection)):
-                error="顺序与 rank 结果不符。按底到顶提交 "+json.dumps(run.selection)
-        if error:
-            if corrected or turn==5 or name=="decline" or not isinstance(fn.get("arguments"),str):
-                run.log("reject",{"tool":name},error,t,False)
-                raise Refuse(error)
-            retry_tool=name
-            corrected=True
-            run.log("repair",{"tool":name},error,t,False)
-            result={"error":error,"retry":"仅根据错误修正当前工具参数，保留用户的所有条件，重新调用 "+name}
-        else:
-            if expected and name=="submit":
-                check(args["order"]==expected,"计划与要求沿用的顺序不符，已停止")
-            if name in ("rank","submit") and run.scene is None:
-                run.log("prerequisite",{"before":name},"自动补充场景观察",t)
-                run.call("observe",{})
-            result=run.call(name,args)
-            if retry_tool:
-                run.log("repaired",{"tool":name},"参数校验通过",t)
-                retry_tool=None
-        if run.plan:
-            return
-        messages.extend([dict(role="assistant",content=msg.get("content") or "",tool_calls=calls),dict(role="tool",tool_call_id=call["id"],content=json.dumps(result))])
-    raise Refuse("达到六轮调用上限")
+    from planner_runtime import PlannerSession, run_planner
+    session = PlannerSession(run, provider, messages, expected, TOOLS, check, Refuse, planning_args)
+    return run_planner(session, backend)
+
 
 def report(run,args,status):
     import datetime
