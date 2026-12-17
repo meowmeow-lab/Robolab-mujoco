@@ -2,7 +2,9 @@
 import argparse
 from dataclasses import dataclass
 from hashlib import sha256
-from http.client import HTTPException
+from http.client import HTTPException, RemoteDisconnected
+import socket
+import ssl
 import json
 import math
 import os
@@ -21,6 +23,7 @@ BACKENDS = ("native", "langgraph")
 # Four cases x two schedulers x six turns = 48 worst-case requests per seed.
 HARD_ATTEMPT_CAP = 96
 MAX_COMPLETION_TOKENS = 512
+SOCKET_TIMEOUT_SECONDS = 60
 MAX_PAYLOAD_BYTES = 32768
 MAX_RESPONSE_BYTES = 262144
 ARK_URL = "https://ark.cn-beijing.volces.com/api/v3/chat/completions"
@@ -34,6 +37,24 @@ class ProbeStop(Exception):
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
+
+
+def transport_status(exc):
+    """Safe categories only; never record raw transport messages or headers."""
+    cause = exc.reason if isinstance(exc, URLError) else exc
+    if isinstance(cause, TimeoutError):
+        return "transport_timeout"
+    if isinstance(cause, RemoteDisconnected):
+        return "transport_peer_closed"
+    if isinstance(cause, ssl.SSLError):
+        return "transport_tls_error"
+    if isinstance(cause, socket.gaierror):
+        return "transport_dns_error"
+    if isinstance(cause, ConnectionResetError):
+        return "transport_connection_reset"
+    if isinstance(cause, ConnectionRefusedError):
+        return "transport_connection_refused"
+    return "transport_error"
 
 
 def default_transport(request, timeout):
@@ -146,8 +167,8 @@ class Probe:
             except HTTPError as exc:
                 log["status"] = f"http_{exc.code}"
                 raise ProbeStop(log["status"]) from None
-            except (URLError, TimeoutError, OSError, HTTPException):
-                log["status"] = "transport_error"
+            except (URLError, TimeoutError, OSError, HTTPException) as exc:
+                log["status"] = transport_status(exc)
                 raise ProbeStop(log["status"]) from None
             except ProbeStop as exc:
                 log["status"] = str(exc)
@@ -308,14 +329,15 @@ def main(argv=None):
         p.error(str(exc))
     if a.preflight:
         print(json.dumps(dict(preflight="ok", makes_requests=False, request_cap=a.request_cap,
-                              planned_pairs=(2 if a.smoke else 4) * len(a.seeds), max_completion_tokens=MAX_COMPLETION_TOKENS)))
+                              planned_pairs=(2 if a.smoke else 4) * len(a.seeds), max_completion_tokens=MAX_COMPLETION_TOKENS,
+                              socket_timeout_seconds=SOCKET_TIMEOUT_SECONDS)))
         return 0
     try:
         out = a.output.open("x", encoding="utf-8")
     except OSError:
         p.error("cannot create output; choose a new writable path (no calls made)")
     with out as out:
-        result = run_probe(a.seeds, Probe(key, model, a.request_cap, 30, default_transport), smoke=a.smoke)
+        result = run_probe(a.seeds, Probe(key, model, a.request_cap, SOCKET_TIMEOUT_SECONDS, default_transport), smoke=a.smoke)
         out.write(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     print(json.dumps(dict(complete_pairs=result["complete_pair_count"], request_attempts=result["requests_attempted"],
                           aborted=result["aborted"], summary=result["summary"]), ensure_ascii=False, indent=2))
